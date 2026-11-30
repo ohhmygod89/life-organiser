@@ -588,7 +588,7 @@ const yearDate = iso => { const d=new Date(iso); return d.getDate()+' '+MON[d.ge
 /* Item header (beta.21): no banner, just the editable title with a quiet line under it (type icon, folder, edit date).
    The old per-item header colour (it.pal) is left in the data but no longer used. */
 function headHTML(it){
-  const f = folderById(it.folderId), tl = TYPES[it.type].label + (it.template ? ' (master list)' : '');
+  const f = folderById(it.folderId), tl = TYPES[it.type].label;
   return `<div class="ihead" data-hid="${esc(it.id)}"><input class="title-in" id="itemTitle" value="${esc(it.name||'')}" placeholder="Untitled" aria-label="${esc(TYPES[it.type].label)} name" maxlength="80">
     <p class="eyebrow"><span class="ih-ic" title="${esc(tl)}" aria-hidden="true">${ICON[it.type]}</span>${f?`<span class="eb-folder">${esc(f.name)}</span>`:''}${it.updated?`<span class="eb-date">Edited ${esc(shortDate(it.updated))}</span>`:''}</p></div>`;
 }
@@ -1103,23 +1103,13 @@ async function deleteItem(it, opener){
   const parts = it.type==='kanban' ? stacksOf(it.id) : it.type==='gantt' ? sectionsOf(it.id) : it.type==='page' ? blocksOf(it.id) : [];
   const tasks = it.type==='kanban' || it.type==='gantt' ? S.tasks.filter(t=>parts.some(p=>p.id===t.boardId)) : [];
   const rows = S.rows.filter(r=>r.itemId===it.id || parts.some(p=>p.id===r.itemId));
-  const what = it.type==='kanban' ? plural(parts.length,'stack')+' and '+plural(tasks.length,'task') : it.type==='gantt' ? plural(parts.length,'section')+' and '+plural(tasks.length,'task') : it.type==='page' ? plural(parts.length,'block') : it.type==='tracker' ? plural((it.points||[]).length,'entry').replace('entrys','entries') : it.type==='bills' ? plural((it.bills||[]).length,'bill') : '';
-  /* a Meal planner master list that trips use: each of those trips keeps its own copy of the restaurants it needs */
-  const detach = it.type==='meal' && it.template ? TYPE_VIEWS.meal.detach(it) : [];
-  const ok = await confirmModal({title:`Delete “${it.name}”?`, body:`This deletes the ${TYPES[it.type].label.toLowerCase()}${what?' and its '+what:''}.${detach.length?` ${plural(detach.length,'trip')} use${detach.length===1?'s':''} this list (${esc(detach.map(d=>d.name||'Untitled').join(', '))}); each keeps its own copy of the restaurants and its meal plan.`:''} You can undo for a few seconds.`, action:'Delete', opener});
+  const what = it.type==='kanban' ? plural(parts.length,'stack')+' and '+plural(tasks.length,'task') : it.type==='gantt' ? plural(parts.length,'section')+' and '+plural(tasks.length,'task') : it.type==='page' ? plural(parts.length,'block') : it.type==='tracker' ? plural((it.points||[]).length,'entry').replace('entrys','entries') : it.type==='bills' ? plural((it.bills||[]).length,'bill') : it.type==='meal' ? plural((it.trips||[]).length,'trip')+' and '+plural((it.shops||[]).length,'restaurant') : '';
+  const ok = await confirmModal({title:`Delete “${it.name}”?`, body:`This deletes the ${TYPES[it.type].label.toLowerCase()}${what?' and its '+what:''}. You can undo for a few seconds.`, action:'Delete', opener});
   if(!ok) return;
   const snap = clone(it), ps = clone(parts), ts = clone(tasks), rs = clone(rows);
-  /* Firebase writes are one encrypted doc each, so order them: the trips keep their own copies first, and the master is only deleted once those writes succeeded */
-  if(detach.length){
-    const res = await Promise.all(detach.map(d=>docPatch('items', d.id, d.patch)));
-    if(res.some(r=>r!==true)){
-      detach.forEach((d,i)=>{ if(res[i]===true) docPatch('items', d.id, d.before); });
-      render(true); toast('Couldn’t update the trips that use “'+it.name+'”, so nothing was deleted.', null, true); return;
-    }
-  }
   ts.forEach(t=>docDel('tasks', t.id)); rs.forEach(r=>docDel('rows', r.id)); ps.forEach(p=>docDel('items', p.id)); docDel('items', it.id);
   if(S.route.id===it.id) go('home'); else render(true);
-  toast('Deleted “'+it.name+'”', () => { docSet('items', snap).then(ok => { if(ok!==false) detach.forEach(d=>docPatch('items', d.id, d.before)); render(true); }); ps.forEach(p=>docSet('items', p)); ts.forEach(t=>docSet('tasks', t)); rs.forEach(r=>docSet('rows', r)); });
+  toast('Deleted “'+it.name+'”', () => { docSet('items', snap).then(() => render(true)); ps.forEach(p=>docSet('items', p)); ts.forEach(t=>docSet('tasks', t)); rs.forEach(r=>docSet('rows', r)); });
 }
 
 /* 1.0.0-beta.19, once: old Kanban boards become stacks inside one "Kanban"; every old note, checklist and table
@@ -1157,7 +1147,7 @@ function buildItem(type, name, folderId, parent){
   if(type==='collection') Object.assign(base, TYPE_VIEWS.collection.template('blank'));
   if(type==='tracker') Object.assign(base, {unit:'', decimals:1, step:false, points:[]});
   if(type==='bills') base.bills = [];
-  if(type==='meal') Object.assign(base, {tz:'Asia/Tokyo', start:'', end:'', shops:[], plan:{}});
+  if(type==='meal') Object.assign(base, {v:3, shops:[], trips:[]});
   if(type==='checklist') base.entries = [];
   return base;
 }
@@ -1308,6 +1298,7 @@ async function start(){
       if(col==='tasks' && window.__typingTask){ const i=docs.findIndex(d=>d.id===window.__typingTask); const local=S.tasks.find(t=>t.id===window.__typingTask); if(i>-1 && local) docs[i]=local; }
       S[col] = docs; S.loaded[col] = true;
       if(col==='items' && !S.migrated19){ migrate19(); migrateNav20(); }
+      if(col==='items') TYPE_VIEWS.meal.migrate();   // beta.22: older meal planner pages are combined into one planner
       if(col==='tasks') S.tasks.forEach(t => { if(!PLEVEL[t.priority]) docPatch('tasks', t.id, {priority:'low', updated:t.updated||nowIso()}); });   // beta.25: every task has High, Medium or Low (Low by default)
       if(col==='tasks') docs.filter(t=>t.col==='upcoming').forEach(t=>docPatch('tasks', t.id, {col:'todo'}));   // Upcoming column retired in 1.0.0-beta.13
       render(); refreshOverlays();

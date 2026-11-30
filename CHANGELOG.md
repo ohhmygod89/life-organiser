@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Everything before 1.0.0 is a beta of the first version.
 
+## [1.0.1-beta.22] - 2026-11-29
+### Added
+- Meal planner: one planner holds all your trips. A dropdown at the top switches trip (e.g. Japan 2027); "New trip…" adds one.
+- Meal planner: a Master list view (its own button) with every restaurant grouped by country, then city. Add, edit and delete restaurants there, add one straight into a city, and rename a city (or give "No city yet" restaurants a city).
+- Meal planner: Edit list in the Restaurants column. Tick the cities a trip visits, then untick any restaurant you don't want on that trip. Unticking a restaurant that's planned asks whether to keep or remove those meals.
+- Meal planner: drag a day by its handle (or use the arrow keys on it) to move its meals. The days in between shift by one and the dates stay put. Undo puts them back.
+### Changed
+- Meal planner: the Trip dates button is gone. Click the dates to change the trip's name, dates or destination, or to delete the trip.
+- Meal planner: Breakfast, Lunch and Dinner sit on the same line as the dates.
+- Meal planner: the food type and the walk-in or booking icon sit on the same line as the restaurant name and status.
+- Older meal planner pages and master lists are combined automatically into one "Trip meal planner". Trips, planned meals and bookings are kept. Restaurants listed twice are merged, and restaurants without a city go under "No city yet".
+
 ## [1.0.1-beta.21] - 2026-11-29
 ### Added
 - Meal planner: master restaurant lists. A master (e.g. "Japan restaurants") is edited in one place; trips link to it, untick restaurants they don't want (Choose restaurants), and can add trip-only extras. "Make master list" turns a trip's own restaurants into a master and links the trip, keeping its plan.

@@ -3073,7 +3073,7 @@ body.mp-dragging .mp-add{opacity:0!important}
 .mp-hc{font-style:normal;font-size:var(--fs-2xs);font-weight:600;min-width:17px;height:17px;padding:0 5px;border-radius:9px;display:inline-grid;place-items:center;background:var(--fill);color:var(--muted);box-shadow:inset 0 0 0 1px var(--sep)}
 .mp-from b{font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mp-from .mp-fl{color:var(--muted);font-weight:400}
-/* the food type sits on the same line as the name, in muted ink: "Ramen · Ginza Hachigou" */
+/* the food type sits on the same line as the name, in muted ink: "Ramen · Ramen Kaze" */
 .mp-chip .mp-ct .mp-cu,.mp-chip .mp-ct .mp-sep{color:var(--muted);font-weight:400}
 /* the walk-in / booking icon sits on the status line, next to "Walk-in", "Book now", "Booked · 19:00"… and takes its colour */
 .mp-chip .mp-cs{display:flex;align-items:center;gap:5px;padding-left:0}
@@ -3146,3 +3146,87 @@ body.mp-dragging .mp-add{opacity:0!important}
   .mp-sbody .seg.full{display:grid;grid-template-columns:1fr 1fr;gap:3px;border-radius:16px;padding:3px}
   .mp-sbody .seg.full button{white-space:nowrap;border-radius:12px;min-width:0}
 }
+
+/* ===== 1.0.1-beta.22: meal planner, trips in one planner, master list by city ===== */
+.mp-bar{gap:8px 10px;margin:0 0 12px}
+.mp-tsel{width:auto;max-width:260px;min-height:40px;font-weight:600;background:var(--panel);box-shadow:var(--shadow);padding-right:30px}
+.mp-tsel:focus-visible{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+button.mp-trip{flex-direction:row;align-items:center;gap:10px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:5px 10px;margin:0 -2px;border-radius:12px;cursor:pointer;min-height:40px}
+button.mp-trip:hover{background:var(--fill)}
+button.mp-trip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mp-trip .mp-tt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.mp-trip .mp-tt > b{font-size:var(--fs-m);font-weight:600;color:var(--fg);white-space:nowrap}
+.mp-trip .mp-tt > span{font-size:var(--fs-xs);color:var(--muted)}
+.mp-trip .mp-ed{display:inline-grid;place-items:center;color:var(--icon);opacity:.7;flex:none}
+.mp-trip .mp-ed svg{width:14px;height:14px}
+button.mp-trip:hover .mp-ed{opacity:1}
+.mp-trip.is-static{padding:0 4px}
+.mp-bar .mp-sum span{padding:3px 9px}
+.mp-ml svg,.mp-back svg,.mp-lh .btn svg,.mp-tomaster svg,.mp-pick ~ .row-end svg{width:14px;height:14px}
+.mp-ml b{font-weight:600;margin-left:2px;color:var(--muted)}
+.mp-nodates{min-width:0}
+/* day rows: a handle to drag the day's meals to another day */
+.mp-day{flex-direction:row;align-items:center;gap:4px;padding:8px 8px 8px 2px}
+.mp-dt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.mp-dt b{font-size:var(--fs-s);font-weight:600;color:var(--fg)}
+.mp-dt span{font-size:var(--fs-xs);color:var(--muted)}
+.mp-row.is-today .mp-dt b{color:var(--accent)}
+.mp-dh{display:inline-grid;place-items:center;flex:none;width:22px;height:34px;border:0;padding:0;background:none;color:var(--icon);border-radius:6px;cursor:grab;opacity:.35;touch-action:none;transition:opacity .12s}
+.mp-dh svg{width:14px;height:14px}
+.mp-row:hover .mp-dh,.mp-dh:focus-visible{opacity:1}
+.mp-dh:hover{background:var(--fill)}
+.mp-dh:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+.mp-dghost{opacity:.35;background:var(--fill)}
+@media (pointer:coarse){.mp-dh{opacity:.7;width:32px;height:40px}}
+/* restaurants column */
+.mp-lh .btn.sm{min-height:30px;padding:4px 10px;font-size:var(--fs-s);display:inline-flex;align-items:center;gap:5px}
+.mp-src{flex-wrap:nowrap;min-width:0}
+.mp-src > span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mp-src .mp-lo{flex:none}
+.mp-ch{grid-column:1/-1;font-size:var(--fs-2xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:8px 6px 0}
+.mp-ch:first-child{margin-top:2px}
+.mp-none .btn{margin-top:8px}
+/* the master list */
+.mp-mtools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px}
+.mp-mtools .mp-q{width:min(340px,100%)}
+.mp-mb{display:flex;flex-direction:column;gap:18px}
+.mp-cty h2{font-size:var(--fs-m);font-weight:600;margin:0 0 8px}
+.mp-cty h2 span,.mp-cth h3 span{color:var(--muted);font-weight:500;margin-left:4px}
+.mp-cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
+.mp-city{background:var(--panel);border-radius:var(--r-l,16px);padding:8px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.mp-cth{display:flex;align-items:center;gap:6px;padding:2px 2px 6px 6px}
+.mp-cth h3{flex:1;font-size:var(--fs-s);font-weight:600;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-cth .btn.sm{min-height:30px;padding:4px 10px;font-size:var(--fs-xs)}
+.mp-cth .mp-ia{width:30px;padding:0;display:inline-grid;place-items:center}
+.mp-cth .mp-ia svg{width:14px;height:14px}
+.mp-mrow{cursor:pointer;padding:8px;gap:10px;min-height:44px}
+.mp-mv .mp-bar .pill svg{width:14px;height:14px}
+/* Edit list: cities, then their restaurants */
+.mp-cbox{border-radius:12px}
+.mp-cbox.is-on{background:color-mix(in srgb,var(--fill) 55%,transparent)}
+.mp-cck .mp-st b{font-weight:600}
+.mp-cshops{display:flex;flex-direction:column;padding:0 0 4px 26px}
+.mp-grp{margin-bottom:4px}
+@media (pointer:coarse){.mp-tsel{font-size:16px}}
+@media (max-width:760px){
+  .mp-bar{gap:8px}
+  .mp-bar .mp-tsel{order:1;flex:1 1 0;max-width:none;min-width:0}
+  .mp-bar .mp-ml{order:2}
+  .mp-bar .mp-trip{order:3;flex:1 1 100%;margin:0;padding:6px 10px;background:var(--panel);border-radius:12px}
+  .mp-bar .mp-trip .mp-tt{flex:1}
+  .mp-bar .mp-meals{order:4;flex:1 1 100%;display:flex}
+  .mp-bar .mp-sum{order:5;flex:1 1 auto}
+  .mp-bar .mp-ph{order:6}
+  .mp-bar .spacer{display:none}
+  .mp-mv .mp-bar .mp-back{order:1}
+  .mp-mv .mp-bar .mp-trip{order:3;background:none;padding:0 4px}
+  .mp-mv .mp-bar .pill{order:2;margin-left:auto}
+  .mp-day{padding:4px 12px 4px 4px;gap:4px;align-items:center}
+  .mp-dt{flex-direction:row;align-items:baseline;gap:8px}
+  .mp-cities{grid-template-columns:1fr}
+  .mp-mtools .mp-q{width:100%}
+  .mp-cshops{padding-left:14px}
+}
+.mp-mrow .mp-st{flex:1}
+.mp-mrow .mp-used,.mp-mrow .mp-rule{max-width:45%}
+.mp-mtools .mp-q{background:var(--panel);box-shadow:var(--shadow)}
