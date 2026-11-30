@@ -12,7 +12,13 @@
        monthly  "Reservations for the following month open on the 1st at 10:00" (ahead 1 = following month, 2 = month after next…)
        fixed    a known opening date and time
      From the rule and the planned day, the app works out when booking opens, in the destination's local time.
-   - A template is a meal planner with template:true: only a restaurant list, which new trips can copy.
+   - Master list (beta.21): a meal planner with template:true is a master restaurant list (e.g. "Japan restaurants").
+     A trip links to one with item.src = <master id>; item.skip = [shop ids unticked for this trip].
+     The trip's restaurants = the master's shops not in skip + the trip's own item.shops (trip-only extras).
+     Plans keep pointing at shop ids, and shopOf() looks in the trip and then the master (skipped ones too, so a meal
+     planned at an unticked restaurant still shows). Editing a master restaurant edits the master for every trip.
+     If the master is missing (deleted, or not in an import) its restaurants show as "Missing restaurant".
+   - item.meals = ['b','l','d'] (any subset, in order) are the meals shown as columns. Hidden meals keep their plan.
    ============================================================ */
 TYPE_VIEWS.meal = (() => {
   const MEALS = [['b','Breakfast'], ['l','Lunch'], ['d','Dinner']];
@@ -22,13 +28,26 @@ TYPE_VIEWS.meal = (() => {
     ['Australia/Brisbane','Brisbane'], ['Australia/Perth','Perth'], ['Pacific/Auckland','New Zealand'], ['Pacific/Honolulu','Hawaii'], ['America/Los_Angeles','US Pacific'], ['America/New_York','US Eastern'],
     ['Europe/London','UK'], ['Europe/Paris','France / Central Europe'], ['Europe/Rome','Italy']];
   const AHEAD = [[1,'the following month'], [2,'the month after next'], [3,'3 months ahead']];
-  const shops = it => it.shops || [];
+  const own = it => it.shops || [];
   const plan = it => it.plan || {};
-  const shopOf = (it, id) => shops(it).find(s => s.id===id);
+  /* the master list a trip links to (null when none, or when it's missing) */
+  const masterOf = it => { const m = it.src && !it.template ? itemById(it.src) : null; return m && m.type==='meal' && m.template ? m : null; };
+  const skipOf = it => new Set(it.skip || []);
+  /* every restaurant a plan may point at (own, then the master's, skipped ones included) vs the ones offered in the list */
+  const allShops = it => { const m = masterOf(it), o = own(it); return m ? [...o, ...own(m).filter(s => !o.some(x => x.id===s.id))] : o; };
+  const shops = it => { const m = masterOf(it); if(!m) return own(it); const k = skipOf(it); return [...own(m).filter(s => !k.has(s.id)), ...own(it)]; };
+  const shopOf = (it, id) => allShops(it).find(s => s.id===id);
+  const isOwn = (it, id) => own(it).some(s => s.id===id);
+  const tripsOf = m => S.items.filter(i => i.type==='meal' && !i.template && i.src===m.id);
+  const mastersList = () => S.items.filter(i => i.type==='meal' && i.template).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const shown = it => { const k = (it.meals || []).filter(x => MEAL_NAME[x]); return MEALS.filter(([x]) => k.includes(x) || !k.length); };
+  /* how many times a restaurant is planned anywhere in a trip's plan (even on days outside the dates) */
+  const planCount = (it, sid) => { let n = 0; for(const m of Object.values(plan(it))) for(const [k] of MEALS) n += (m?.[k] || []).filter(x => x.sid===sid).length; return n; };
+  const stripShops = (P, ids) => { const P2 = clone(P); for(const d of Object.keys(P2)){ for(const [k] of MEALS) if(P2[d][k]){ P2[d][k] = P2[d][k].filter(x => !ids.has(x.sid)); if(!P2[d][k].length) delete P2[d][k]; } if(!Object.keys(P2[d]).length) delete P2[d]; } return P2; };
   const tzOf = it => it.tz || 'Asia/Tokyo';
   const fresh = it => itemById(it.id) || it;
   const ui = {};
-  const u = it => ui[it.id] ||= {q:'', f:'all'};
+  const u = it => ui[it.id] ||= {q:'', f:'all', c:''};
   const p2 = n => String(n).padStart(2, '0');
   const phone = () => matchMedia('(max-width:760px)').matches;
 
@@ -121,7 +140,7 @@ TYPE_VIEWS.meal = (() => {
   /* ---------- saving (with undo) ---------- */
   function save(it, patch, msg){
     it = fresh(it); const before = {};
-    for(const k of Object.keys(patch)) before[k] = clone(it[k] ?? (k==='plan' ? {} : k==='shops' ? [] : ''));
+    for(const k of Object.keys(patch)) before[k] = clone(it[k] ?? (k==='plan' ? {} : ['shops','skip','meals'].includes(k) ? [] : ''));
     docPatch('items', it.id, patch); render(true);
     if(msg) toast(msg, () => docPatch('items', it.id, before)); else pushUndo('Meal plan change', () => docPatch('items', it.id, before));
   }
@@ -149,29 +168,38 @@ TYPE_VIEWS.meal = (() => {
   function view(it, root){
     if(it.template) return templateView(it, root);
     if(!tripDays(it).length) return setupView(it, root);
-    const days = tripDays(it), P = plan(it), all = slotsOf(it), tz = tzOf(it);
+    const days = tripDays(it), P = plan(it), all = slotsOf(it), tz = tzOf(it), ms = shown(it), mk = ms.map(x => x[0]), m = masterOf(it);
     const res = all.map(x => ({...x, s:shopOf(it, x.sl.sid)})).filter(x => x.s?.kind==='reserve');
     const st = res.map(x => state(it, x.s, x.sl, x.date));
     const booked = st.filter(x => x.k==='booked').length, open = st.filter(x => x.k==='open').length, soon = st.filter(x => x.k==='soon').length;
     const td = tripToday(it), n = days.length;
-    const chips = (date, meal) => (P[date]?.[meal] || []).map(sl => { const s = shopOf(it, sl.sid); if(!s) return ''; const x = state(it, s, sl, date);
-      return `<div class="mp-chip ms-${x.k}" data-slot="${esc(sl.id)}" tabindex="0" role="button" aria-label="${esc(s.name)}, ${esc(MEAL_NAME[meal])} ${esc(dayLabel(date))}: ${esc(x.t)}">
-        <span class="mp-cn">${kindIcon(s)}<span class="mp-ct">${esc(s.name)}</span></span><span class="mp-cs">${esc(x.t)}${x.k==='soon' ? ' · ' + relText(x.d) : ''}</span></div>`; }).join('');
-    root.innerHTML = `<div class="mp" data-mp="${esc(it.id)}">
+    const hid = Object.fromEntries(MEALS.map(([k]) => [k, all.filter(x => x.meal===k).length]));
+    const chips = (date, meal) => (P[date]?.[meal] || []).map(sl => { const s = shopOf(it, sl.sid);
+      if(!s) return `<div class="mp-chip ms-missing" data-slot="${esc(sl.id)}" tabindex="0" role="button" aria-label="Missing restaurant, ${esc(MEAL_NAME[meal])} ${esc(dayLabel(date))}"><span class="mp-cn"><span class="mp-ct">Missing restaurant</span></span><span class="mp-cs">Not in this trip's list</span></div>`;
+      const x = state(it, s, sl, date), cu = (s.cuisine || '').trim();
+      return `<div class="mp-chip ms-${x.k}" data-slot="${esc(sl.id)}" tabindex="0" role="button" aria-label="${esc(s.name)}${cu ? ', ' + esc(cu) : ''}, ${esc(MEAL_NAME[meal])} ${esc(dayLabel(date))}: ${esc(x.t)}">
+        ${cu ? `<span class="mp-cu">${esc(cu)}</span>` : ''}<span class="mp-cn">${kindIcon(s)}<span class="mp-ct">${esc(s.name)}</span></span><span class="mp-cs">${esc(x.t)}${x.k==='soon' ? ' · ' + relText(x.d) : ''}</span></div>`; }).join('');
+    const mealBtn = ([k, l]) => { const on = mk.includes(k), c = hid[k];
+      return `<button data-mp-meal="${k}" aria-pressed="${on}" title="${on ? 'Showing ' + l.toLowerCase() : l + ' is hidden' + (c ? '. Its ' + plural(c, 'planned meal') + (c===1 ? ' is' : ' are') + ' kept and still counted.' : '')}">${l}${!on && c ? `<i class="mp-hc" aria-label="${plural(c, 'planned meal')} hidden">${c}</i>` : ''}</button>`; };
+    root.innerHTML = `<div class="mp" data-mp="${esc(it.id)}" style="--mc:${ms.length}">
       <div class="mp-bar">
         <div class="mp-trip"><b>${esc(dayLabel(days[0]))} – ${esc(dayLabel(days[n-1]))} ${days[n-1].slice(0,4)}</b><span>${plural(n, 'day')} · ${esc((TZS.find(z => z[0]===tz) || [tz, tz])[1])} · now ${esc(at(Date.now(), tz, {weekday:'short', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}))} ${esc(abbr(tz))}</span></div>
         <div class="mp-sum" role="status">${res.length ? `<span><b>${booked}</b> of ${res.length} reservations booked</span>` : '<span>No reservations planned yet</span>'}${open ? `<span class="is-over"><b>${open}</b> to book now</span>` : ''}${soon ? `<span class="is-soon"><b>${soon}</b> opening this week</span>` : ''}</div>
-        <span class="spacer"></span>
-        <button class="chip-btn" data-mp-act="trip">${ICON.cal || ''}Trip dates</button>
-        <button class="chip-btn" data-mp-act="tpl" title="Keep this restaurant list as a template for future trips">Save list as template</button>
-        <button class="chip-btn mp-ph" data-mp-act="list">Restaurants <b>${shops(it).length}</b></button>
       </div>
+      <div class="mp-tools">
+        <button class="chip-btn" data-mp-act="trip">${ICON.cal || ''}Trip dates</button>
+        <div class="seg mp-meals" role="group" aria-label="Meals to show">${MEALS.map(mealBtn).join('')}</div>
+        <button class="chip-btn mp-from" data-mp-act="from" title="Choose the master restaurant list this trip uses"><span class="mp-fl">Restaurants from</span> <b>${m ? esc(m.name) : it.src ? 'Missing list' : 'This trip only'}</b></button>
+        ${!m && !it.src && own(it).length ? `<button class="chip-btn" data-mp-act="master" title="Move this trip's restaurants into a master list that other trips can use">Make master list</button>` : ''}
+        <button class="chip-btn mp-ph" data-mp-act="list" aria-expanded="${!!u(it).open}">Restaurants <b>${shops(it).length}</b></button>
+      </div>
+      ${it.src && !m ? `<p class="mp-warn" role="status"><span>Its master list isn't here any more (deleted, or not in the file you imported). Restaurants that came from it show as missing.</span><button class="btn sm" data-mp-act="from">Choose a master list</button></p>` : ''}
       <div class="mp-main">
         <div class="mp-grid" role="table" aria-label="Meals by day">
-          <div class="mp-row mp-head" role="row"><span role="columnheader">Day</span>${MEALS.map(([, l]) => `<span role="columnheader">${l}</span>`).join('')}</div>
+          <div class="mp-row mp-head" role="row"><span role="columnheader">Day</span>${ms.map(([, l]) => `<span role="columnheader">${l}</span>`).join('')}</div>
           ${days.map((d, i) => `<div class="mp-row${d===td ? ' is-today' : ''}${d < td ? ' is-past' : ''}" role="row" data-date="${d}">
             <div class="mp-day" role="rowheader"><b>Day ${i + 1}</b><span>${esc(dayLabel(d))}${d===td ? ' · today' : ''}</span></div>
-            ${MEALS.map(([k, l]) => `<div class="mp-cell" role="cell" data-meal-label="${l}"><div class="mp-slots" data-date="${d}" data-meal="${k}">${chips(d, k)}</div><button class="mp-add" data-add="${d}|${k}" aria-label="Add ${l.toLowerCase()} on ${esc(dayLabel(d))}" title="Add ${l.toLowerCase()}">${ICON.plus}</button></div>`).join('')}
+            ${ms.map(([k, l]) => `<div class="mp-cell" role="cell" data-meal-label="${l}"><div class="mp-slots" data-date="${d}" data-meal="${k}">${chips(d, k)}</div><button class="mp-add" data-add="${d}|${k}" aria-label="Add ${l.toLowerCase()} on ${esc(dayLabel(d))}" title="Add ${l.toLowerCase()}">${ICON.plus}</button></div>`).join('')}
           </div>`).join('')}
         </div>
         ${listHTML(it, false)}
@@ -179,44 +207,72 @@ TYPE_VIEWS.meal = (() => {
     bind(it, root);
   }
 
+  const cuKey = s => (s.cuisine || '').trim().toLowerCase();
+  const subLine = (it, s) => [s.area, s.cuisine, !it.template && masterOf(it) && isOwn(it, s.id) ? 'This trip only' : ''].filter(Boolean).join(' · ') || kindWord(s);
   function listHTML(it, wide){
-    const U = u(it), q = U.q.trim().toLowerCase(), uses = {};
-    slotsOf(it).forEach(x => (uses[x.sl.sid] ||= []).push(x));
-    const match = s => (!q || [s.name, s.area, s.cuisine, s.notes].join(' ').toLowerCase().includes(q)) &&
+    const U = u(it), q = U.q.trim().toLowerCase(), uses = {}, m = masterOf(it), list0 = shops(it);
+    if(it.template) tripsOf(it).forEach(t => Object.values(plan(t)).forEach(d => MEALS.forEach(([k]) => (d?.[k] || []).forEach(sl => (uses[sl.sid] ||= new Set()).add(t.id)))));
+    else slotsOf(it).forEach(x => (uses[x.sl.sid] ||= []).push(x));
+    const match = s => (!q || [s.name, s.area, s.cuisine, s.notes].join(' ').toLowerCase().includes(q)) && (!U.c || cuKey(s)===U.c) &&
       (U.f==='all' || (U.f==='free' && !uses[s.id]) || (U.f==='reserve' && s.kind==='reserve') || (U.f==='walkin' && s.kind!=='reserve'));
-    const list = shops(it).filter(match).sort((a, b) => (!!uses[a.id] - !!uses[b.id]) || (a.name || '').localeCompare(b.name || ''));
+    const list = list0.filter(match).sort(it.template ? (a, b) => (cuKey(a) || '￿').localeCompare(cuKey(b) || '￿') || (a.name || '').localeCompare(b.name || '') : (a, b) => (!!uses[a.id] - !!uses[b.id]) || (a.name || '').localeCompare(b.name || ''));
     const seg = (v, l) => `<button data-mp-f="${v}" aria-pressed="${U.f===v}">${l}</button>`;
-    const row = s => { const us = uses[s.id] || [];
-      return `<div class="mp-shop${us.length && !it.template ? ' is-used' : ''}" data-shop="${esc(s.id)}">
-        <button class="mp-sn" data-edit-shop="${esc(s.id)}" title="Edit ${esc(s.name)}">${kindIcon(s)}<span class="mp-st"><b>${esc(s.name || 'Untitled')}</b><span>${esc([s.area, s.cuisine].filter(Boolean).join(' · ') || kindWord(s))}</span></span></button>
-        ${us.length && !it.template ? `<span class="mp-used" title="${esc(us.map(x => dayLabel(x.date) + ' ' + MEAL_NAME[x.meal].toLowerCase()).join(', '))}">${esc(us.length > 1 ? plural(us.length, 'meal') : dayLabel(us[0].date).replace(/^\w+ /, '') + ' ' + MEAL_NAME[us[0].meal].toLowerCase())}</span>` : s.kind==='reserve' && ruleText(it, s) ? `<span class="mp-rule" title="${esc(ruleText(it, s))}">${esc(ruleText(it, s).replace(/^Opens /, ''))}</span>` : ''}
+    const cus = [...new Map(list0.filter(s => cuKey(s)).map(s => [cuKey(s), s.cuisine.trim()])).entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const row = s => { const us = uses[s.id] || [], mine = !it.template && us.length;
+      return `<div class="mp-shop${mine ? ' is-used' : ''}" data-shop="${esc(s.id)}">
+        <button class="mp-sn" data-edit-shop="${esc(s.id)}" title="Edit ${esc(s.name)}">${kindIcon(s)}<span class="mp-st"><b>${esc(s.name || 'Untitled')}</b><span>${esc(subLine(it, s))}</span></span></button>
+        ${mine ? `<span class="mp-used" title="${esc(us.map(x => dayLabel(x.date) + ' ' + MEAL_NAME[x.meal].toLowerCase()).join(', '))}">${esc(us.length > 1 ? plural(us.length, 'meal') : dayLabel(us[0].date).replace(/^\w+ /, '') + ' ' + MEAL_NAME[us[0].meal].toLowerCase())}</span>`
+          : it.template && us.size ? `<span class="mp-used" title="Planned in ${esc([...us].map(id => itemById(id)?.name).filter(Boolean).join(', '))}">${esc(us.size > 1 ? 'In ' + plural(us.size, 'trip') : 'In 1 trip')}</span>`
+          : s.kind==='reserve' && ruleText(it, s) ? `<span class="mp-rule" title="${esc(ruleText(it, s))}">${esc(ruleText(it, s).replace(/^Opens /, ''))}</span>` : ''}
       </div>`; };
-    return `<aside class="mp-list${wide ? ' wide' : ''}" aria-label="Restaurants">
-      <div class="mp-lh"><h2>Restaurants <span>${shops(it).length}</span></h2><button class="pill sm" data-mp-act="addshop">${ICON.plus}Add</button></div>
+    const empty = !list0.length ? (it.template ? 'Add the restaurants you like in this country. Trips can then use this list.' : m ? 'Every restaurant in the master list is left out of this trip. Choose restaurants to bring some back.' : 'Add the restaurants you want to try. Then drag them into a meal.') : 'No restaurants match.';
+    return `<aside class="mp-list${wide ? ' wide' : ''}${U.open && !wide ? ' open' : ''}" aria-label="Restaurants">
+      <div class="mp-lh"><h2>Restaurants <span>${list0.length}</span></h2><button class="pill sm" data-mp-act="addshop">${ICON.plus}Add</button></div>
+      ${m ? `<p class="mp-src">From <b>${esc(m.name)}</b>${own(m).length - list0.filter(s => !isOwn(it, s.id)).length ? ` · ${own(m).length - list0.filter(s => !isOwn(it, s.id)).length} left out` : ''}<button class="link" data-mp-act="choose">Choose restaurants</button></p>` : ''}
       <input class="txt-in mp-q" type="search" placeholder="Search restaurants" value="${esc(U.q)}" data-mp-q aria-label="Search restaurants" autocomplete="off">
-      <div class="seg mp-f" role="group" aria-label="Show">${seg('all','All')}${it.template ? '' : seg('free','Not planned')}${seg('reserve','Booking')}${seg('walkin','Walk-in')}</div>
-      <div class="mp-shops" data-shops>${list.map(row).join('') || `<p class="mp-none">${shops(it).length ? 'No restaurants match.' : 'Add the restaurants you want to try. Then drag them into a meal.'}</p>`}</div>
-      ${it.template || !shops(it).length ? '' : `<p class="mp-hint">${TOUCH ? 'Tap + in a meal to add a restaurant.' : 'Drag a restaurant into a meal. Drag it back here to take it out.'}</p>`}
+      <div class="mp-fr"><div class="seg mp-f" role="group" aria-label="Show">${seg('all','All')}${it.template ? '' : seg('free','Not planned')}${seg('reserve','Booking')}${seg('walkin','Walk-in')}</div>
+        ${it.template && cus.length > 1 ? `<select class="txt-in mp-cf" data-mp-c aria-label="Food type"><option value="">All food types</option>${cus.map(([k, l]) => `<option value="${esc(k)}"${U.c===k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}</div>
+      <div class="mp-shops" data-shops>${list.map(row).join('') || `<p class="mp-none">${empty}</p>`}</div>
+      ${it.template || !list0.length ? '' : `<p class="mp-hint">${TOUCH ? 'Tap + in a meal to add a restaurant.' : 'Drag a restaurant into a meal. Drag it back here to take it out.'}</p>`}
     </aside>`;
   }
 
   function setupView(it, root){
-    const others = S.items.filter(i => i.type==='meal' && i.id!==it.id && shops(i).length).sort((a, b) => (!!b.template - !!a.template) || (a.name || '').localeCompare(b.name || ''));
+    const masters = mastersList(), trips = S.items.filter(i => i.type==='meal' && !i.template && i.id!==it.id && shops(i).length).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const cur = masterOf(it) ? 'link:' + it.src : masters.length && !own(it).length ? 'link:' + masters[0].id : '';
+    const opt = (v, l) => `<option value="${esc(v)}"${v===cur ? ' selected' : ''}>${esc(l)}</option>`;
+    const canPick = (masters.length || trips.length) && !own(it).length;
     root.innerHTML = `<section class="panel mp-setup">
       <h2>Set up your trip</h2><p class="note">Pick the dates and where you're going. Times for bookings use the destination's local time.</p>
       <div class="mp-form">
         <label class="field"><span class="lbl">First day</span><input class="txt-in" type="date" id="mpStart" value="${esc(it.start || '')}"></label>
         <label class="field"><span class="lbl">Last day</span><input class="txt-in" type="date" id="mpEnd" value="${esc(it.end || '')}"></label>
         <label class="field"><span class="lbl">Destination time</span><select class="txt-in" id="mpTz">${TZS.map(([z, l]) => `<option value="${z}"${z===tzOf(it) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-        ${others.length && !shops(it).length ? `<label class="field"><span class="lbl">Restaurants</span><select class="txt-in" id="mpFrom"><option value="">Start with an empty list</option>${others.map(o => `<option value="${esc(o.id)}">${o.template ? 'Template: ' : 'Copy from '}${esc(o.name)} (${shops(o).length})</option>`).join('')}</select></label>` : ''}
+        ${canPick ? `<label class="field mp-wide"><span class="lbl">Restaurants</span><select class="txt-in" id="mpFrom">
+          ${masters.length ? `<optgroup label="Use a master list (stays up to date)">${masters.map(o => opt('link:' + o.id, `${o.name} (${own(o).length})`)).join('')}</optgroup>` : ''}
+          <optgroup label="Copy restaurants into this trip">${masters.map(o => opt('copy:' + o.id, `Copy of ${o.name} (${own(o).length})`)).join('')}${trips.map(o => opt('copy:' + o.id, `Copy from ${o.name} (${shops(o).length})`)).join('')}</optgroup>
+          ${opt('', 'Start with an empty list')}</select>
+          <span class="mp-hint-s" id="mpFromNote"></span></label>` : ''}
       </div>
       <div class="row-end"><button class="pill" data-mp-act="setup">Start planning</button></div>
-    </section>${shops(it).length ? listHTML(it, true) : ''}`;
+    </section>${own(it).length ? listHTML(it, true) : ''}`;
+    fromNote(root);
     bind(it, root);
+  }
+  function fromNote(root = document){
+    const sel = $('#mpFrom', root), note = $('#mpFromNote', root); if(!sel || !note) return;
+    const [mode, id] = sel.value.split(':'), m = id && itemById(id);
+    note.textContent = mode==='link' ? 'This trip follows the master list. You can untick restaurants you don\'t want, and add trip-only ones.' : mode==='copy' ? 'This trip gets its own copy. Later changes to the original don\'t reach it.' : 'You can add restaurants yourself, or link a master list later.';
+    if(mode==='link' && m?.tz && $('#mpTz', root)) $('#mpTz', root).value = m.tz;
   }
 
   function templateView(it, root){
-    root.innerHTML = `<div class="mp mp-tpl"><div class="mp-bar"><div class="mp-trip"><b>Template</b><span>A restaurant list that new trips can start from. Edits here don't change trips you've already made.</span></div><span class="spacer"></span><button class="pill" data-mp-act="newtrip">${ICON.plus}New trip from this list</button></div>${listHTML(it, true)}</div>`;
+    const trips = tripsOf(it), n = own(it).length;
+    root.innerHTML = `<div class="mp mp-tpl"><div class="mp-bar"><div class="mp-trip"><b>Master list</b><span>${plural(n, 'restaurant')} · ${trips.length ? 'used by ' + plural(trips.length, 'trip') : 'no trips use it yet'}</span></div><span class="spacer"></span>
+      <label class="mp-tz"><span class="lbl">Destination time</span><select class="txt-in" data-mp-tz aria-label="Destination time">${TZS.map(([z, l]) => `<option value="${z}"${z===tzOf(it) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <button class="pill" data-mp-act="newtrip">${ICON.plus}New trip from this list</button></div>
+      <p class="mp-usedby">${trips.length ? 'Trips using this list: ' + trips.map(t => `<a class="link" href="#i-${esc(t.id)}">${esc(t.name || 'Untitled')}</a>`).join(', ') + '. Edits here carry over to each of them; each trip can untick restaurants it doesn\'t want.' : 'Trips that use this list follow its changes, and each trip can untick restaurants it doesn\'t want.'}</p>
+      ${listHTML(it, true)}</div>`;
     bind(it, root);
   }
 
@@ -251,6 +307,11 @@ TYPE_VIEWS.meal = (() => {
   function shopModal(it, s, op){
     const isNew = !s; s = s ? clone(s) : {id:uid(), name:'', area:'', cuisine:'', kind:'walkin', link:'', maps:'', notes:'', rule:{type:'none'}};
     let kind = s.kind || 'walkin', rule = {type:'none', ...(s.rule || {})};
+    /* a restaurant from a master list is edited in the master; a new one from a linked trip goes to the master unless you say "this trip only" */
+    const linked = masterOf(it), owner = isNew ? null : (isOwn(it, s.id) || !linked ? it : linked); let dest = linked ? 'master' : 'here';
+    const ownerNote = () => isNew ? (linked ? `<div class="field"><span class="lbl" id="mdL">Add to</span><div class="seg full" role="group" aria-labelledby="mdL"><button data-dest="master" aria-pressed="${dest==='master'}">${esc(linked.name)}</button><button data-dest="here" aria-pressed="${dest==='here'}">This trip only</button></div><p class="note mp-rnote">${dest==='master' ? 'Goes in the master list, so your other trips can use it too.' : 'Stays in this trip and doesn\'t change the master list.'}</p></div>` : '')
+      : owner!==it ? `<p class="mp-onote">Edits the <b>${esc(owner.name)}</b> master list. Every trip that uses it gets the change.</p>`
+      : it.template && tripsOf(it).length ? `<p class="mp-onote">Used by ${plural(tripsOf(it).length, 'trip')}. Changes carry over to them.</p>` : '';
     const ruleBody = () => `
       <div class="field"><span class="lbl" id="mrL">Booking opens</span><div class="seg full" role="group" aria-labelledby="mrL">${[['none','Unknown'],['rolling','Days ahead'],['monthly','Monthly release'],['fixed','Set date']].map(([v, l]) => `<button data-rt="${v}" aria-pressed="${rule.type===v}">${l}</button>`).join('')}</div></div>
       ${rule.type==='rolling' ? `<div class="mp-two">${inp('mrDays', 'Days in advance', 'number', rule.days || 30, 'min="1" max="400" inputmode="numeric"')}${inp('mrTime', 'At (local time)', 'time', rule.time || '00:00')}</div>` : ''}
@@ -259,6 +320,7 @@ TYPE_VIEWS.meal = (() => {
       <p class="note mp-rnote" id="mrNote">${esc(ruleExample())}</p>`;
     const ruleExample = () => rule.type==='rolling' ? 'Like “Reservations open 60 days in advance.”' : rule.type==='monthly' ? 'Like “Reservations for the following month open on the 1st at 10:00 JST.”' : rule.type==='fixed' ? 'For one-off releases, such as a holiday menu.' : 'Paste the restaurant\'s rule below and press Read rule, or choose how it works.';
     const body = () => `
+      ${ownerNote()}
       ${inp('msName', 'Name', 'text', s.name, 'placeholder="e.g. Sushi Saito" maxlength="80"')}
       <div class="mp-two">${inp('msArea', 'Area', 'text', s.area, 'placeholder="e.g. Ginza"')}${inp('msCui', 'Food', 'text', s.cuisine, 'placeholder="e.g. Sushi"')}</div>
       <div class="field"><span class="lbl" id="mkL">How to get in</span><div class="seg full" role="group" aria-labelledby="mkL"><button data-kind="walkin" aria-pressed="${kind!=='reserve'}">${IC_WALK}Walk-in</button><button data-kind="reserve" aria-pressed="${kind==='reserve'}">${IC_BOOK}Reservation</button></div></div>
@@ -277,23 +339,27 @@ TYPE_VIEWS.meal = (() => {
       extra:isNew ? '' : `<button class="btn danger grow" data-x="del">Delete</button>`,
       onClick(e){
         const k = e.target.closest('[data-kind]'); if(k){ kind = k.dataset.kind; redraw(); return true; }
+        const dd = e.target.closest('[data-dest]'); if(dd){ dest = dd.dataset.dest; redraw(); return true; }
         const r = e.target.closest('[data-rt]'); if(r){ keep(); rule.type = r.dataset.rt; $('#mrBox').innerHTML = ruleBody(); return true; }
         const x = e.target.closest('[data-x]');
         if(x?.dataset.x==='parse'){ keep(); const p = parseRule(rule.text); if(p){ Object.assign(rule, p); $('#mrBox').innerHTML = ruleBody(); $('#mrNote').textContent = 'Read from the text: ' + ruleText(it, {rule}) + '. Check it looks right.'; } else { $('#mrNote').textContent = 'Couldn\'t read a rule from that text. Choose how it works above.'; } return true; }
-        if(x?.dataset.x==='del'){ const n = usesOf(it, s.id).length; closeModal();
-          const P = clone(plan(fresh(it))); for(const d of Object.keys(P)) for(const [mk] of MEALS) if(P[d][mk]) P[d][mk] = P[d][mk].filter(y => y.sid!==s.id);
-          save(it, {shops:shops(fresh(it)).filter(y => y.id!==s.id), plan:P}, `Deleted ${s.name || 'restaurant'}${n ? ' and ' + plural(n, 'planned meal') : ''}`); return true; }
+        if(x?.dataset.x==='del'){ closeModal(); deleteShop(s, owner, op); return true; }
         return false;
       },
       onSave(){ keep(); if(!s.name){ $('#msName').focus(); return false; }
         s.kind = kind; s.rule = kind==='reserve' ? rule : {type:'none'};
-        const list = clone(shops(fresh(it))); const i = list.findIndex(y => y.id===s.id); if(i < 0) list.push(s); else list[i] = s;
-        save(it, {shops:list}, isNew ? `Added ${s.name}` : `Saved ${s.name}`); }});
+        const tgt = isNew ? (dest==='master' && linked ? linked : it) : owner;
+        const list = clone(own(fresh(tgt))); const i = list.findIndex(y => y.id===s.id); if(i < 0) list.push(s); else list[i] = s;
+        save(tgt, {shops:list}, isNew ? `Added ${s.name}${tgt!==it ? ' to ' + tgt.name : ''}` : `Saved ${s.name}`); }});
     requestAnimationFrame(() => { if(isNew) $('#msName')?.focus(); });
   }
 
   function slotModal(it, id, op){
-    const f = findSlot(plan(it), id); if(!f) return; const sl = clone(f.c[f.i]); const s = shopOf(it, sl.sid); if(!s) return;
+    const f = findSlot(plan(it), id); if(!f) return; const sl = clone(f.c[f.i]); const s = shopOf(it, sl.sid);
+    if(!s) return formModal({title:'Missing restaurant', op, action:'Close',
+      body:`<p class="note">${esc(dayLabel(f.date))} · ${esc(MEAL_NAME[f.meal])}. This meal points at a restaurant that isn't in this trip's list. Its master list may have been deleted, or it wasn't in the file you imported.</p>`,
+      extra:`<button class="btn danger grow" data-x="rm">Take off this meal</button>`,
+      onClick(e){ if(e.target.closest('[data-x="rm"]')){ closeModal(); removeSlot(it, id); return true; } return false; }, onSave(){} });
     const tz = tzOf(it), x = state(it, s, sl, f.date), o = s.kind==='reserve' ? opensAt(it, s, f.date) : null;
     const opens = o ? `<p class="mp-open ms-${x.k}"><b>${o <= Date.now() ? 'Booking is open' : 'Booking opens ' + esc(whenText(o, tz)) + ' ' + esc(abbr(tz))}</b>${o > Date.now() ? `<span>${esc(relText((o - Date.now()) / 864e5))} · ${esc(whenText(o, localTz))} your time</span>` : ''}${s.rule?.text ? `<span class="mp-rt">“${esc(s.rule.text)}”</span>` : ''}</p>`
       : s.kind==='reserve' ? `<p class="mp-open ms-none"><b>No reservation rule yet</b><span>Add one to the restaurant to see when booking opens.</span></p>` : '';
@@ -333,7 +399,96 @@ TYPE_VIEWS.meal = (() => {
   }
 
   function copyShops(list){ return list.map(s => ({...clone(s), id:uid()})); }
-  function newMealItem(name, extra){ const it = {...buildItem('meal', name, ''), ...extra}; docSet('items', it); return it; }
+  function newMealItem(name, extra, folderId = ''){ const it = {...buildItem('meal', name, folderId), ...extra}; docSet('items', it); return it; }
+
+  /* Delete a restaurant. From a master list that also takes its planned meals out of every trip that uses it (confirmed first, with Undo). */
+  async function deleteShop(s, owner, op){
+    const trips = owner.template ? tripsOf(owner) : [owner];
+    const hits = trips.map(t => ({t, n:planCount(fresh(t), s.id)})).filter(h => h.n), total = hits.reduce((a, h) => a + h.n, 0);
+    if(owner.template && hits.length){
+      const ok = await confirmModal({title:`Delete ${s.name || 'restaurant'}?`, body:`It's planned in ${plural(total, 'meal')}: ${hits.map(h => plural(h.n, 'meal') + ' in ' + esc(h.t.name || 'Untitled')).join(', ')}. Deleting it from the master list takes those meals off the plan too. You can undo for a few seconds.`, action:'Delete restaurant', opener:op});
+      if(!ok) return;
+    }
+    const befores = [], patch = (t, p) => { const f = fresh(t), b = {}; for(const k of Object.keys(p)) b[k] = clone(f[k] ?? (k==='plan' ? {} : ['shops','skip','meals'].includes(k) ? [] : '')); befores.push([f.id, b]); docPatch('items', f.id, p); };
+    patch(owner, {shops:own(fresh(owner)).filter(y => y.id!==s.id)});
+    trips.forEach(t => { const f = fresh(t); if(planCount(f, s.id)) patch(f, {plan:stripShops(plan(f), new Set([s.id]))}); if((f.skip || []).includes(s.id)) patch(f, {skip:f.skip.filter(x => x!==s.id)}); });
+    render(true);
+    toast(`Deleted ${s.name || 'restaurant'}${total ? ' and ' + plural(total, 'planned meal') : ''}`, () => { befores.reverse().forEach(([id, b]) => docPatch('items', id, b)); });
+  }
+
+  /* "Choose restaurants": tick the master's restaurants this trip should use */
+  function chooseModal(it, op){
+    const m = masterOf(it); if(!m) return fromModal(it, op);
+    const before = skipOf(fresh(it)), ids = new Set(own(m).map(s => s.id)); const off = new Set([...before].filter(id => ids.has(id))); let q = '';
+    const vis = () => own(m).filter(s => !q || [s.name, s.area, s.cuisine].join(' ').toLowerCase().includes(q));
+    const groups = () => { const g = new Map(); vis().forEach(s => { const k = cuKey(s); if(!g.has(k)) g.set(k, {l:(s.cuisine || '').trim() || 'Other', a:[]}); g.get(k).a.push(s); });
+      return [...g.entries()].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || a[0].localeCompare(b[0])).map(x => x[1]); };
+    const list = () => groups().map(g => `<div class="mp-grp" role="group" aria-label="${esc(g.l)}"><h3>${esc(g.l)} <span>${g.a.filter(s => !off.has(s.id)).length} of ${g.a.length}</span></h3>${g.a.sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(s => { const n = planCount(it, s.id);
+      return `<label class="mp-ck"><input type="checkbox" data-ck="${esc(s.id)}"${off.has(s.id) ? '' : ' checked'}><span class="mp-st"><b>${esc(s.name)}</b><span>${esc([s.area, kindWord(s)].filter(Boolean).join(' · '))}</span></span>${n ? `<em class="mp-pl">Planned ${n === 1 ? 'once' : n + ' times'}</em>` : ''}</label>`; }).join('')}</div>`).join('') || '<p class="mp-none">No restaurants match.</p>';
+    const count = () => `${own(m).length - off.size} of ${own(m).length} restaurants on this trip`;
+    const mm = formModal({title:`Restaurants for ${it.name || 'this trip'}`, op, action:'Save',
+      body:`<p class="note">From <b>${esc(m.name)}</b>. Untick the ones you don't want on this trip. They stay in the master list.</p>
+        <input class="txt-in mp-q" type="search" id="mpChQ" placeholder="Search restaurants" autocomplete="off" aria-label="Search restaurants">
+        <div class="mp-chbar"><span id="mpChN" role="status">${count()}</span><span class="spacer"></span><button class="btn sm" data-x="all">Select all</button><button class="btn sm" data-x="none">Select none</button></div>
+        <div class="mp-choose" id="mpChL">${list()}</div>`,
+      onClick(e){ const x = e.target.closest('[data-x]'); const sync = () => { $('#mpChL').innerHTML = list(); $('#mpChN').textContent = count(); };
+        if(x?.dataset.x==='all'){ vis().forEach(s => off.delete(s.id)); sync(); return true; }
+        if(x?.dataset.x==='none'){ vis().forEach(s => off.add(s.id)); sync(); return true; }
+        const c = e.target.closest('[data-ck]'); if(c){ setTimeout(() => { if(c.checked) off.delete(c.dataset.ck); else off.add(c.dataset.ck); $('#mpChN').textContent = count(); const h = c.closest('.mp-grp')?.querySelector('h3 span'); if(h){ const a = [...c.closest('.mp-grp').querySelectorAll('[data-ck]')]; h.textContent = `${a.filter(z => z.checked).length} of ${a.length}`; } }, 0); return false; }
+        return false; },
+      onSave(){
+        const f = fresh(it), now = [...off], newly = now.filter(id => !before.has(id) && planCount(f, id));
+        const apply = (strip) => { const patch = {skip:now}; if(strip) patch.plan = stripShops(plan(f), new Set(newly)); save(it, patch, strip ? `Updated restaurants and took ${plural(newly.reduce((a, id) => a + planCount(f, id), 0), 'meal')} off the plan` : 'Restaurants updated'); };
+        if(!newly.length){ apply(false); return; }
+        closeModal();
+        const names = newly.map(id => { const s = shopOf(f, id); return `${esc(s?.name || 'Restaurant')} (${planCount(f, id)})`; }).join(', ');
+        const d = openModal(`<h2 id="mTitle">Some of these are planned</h2><p class="note">${names} ${newly.length===1 ? 'is' : 'are'} in this trip's meal plan. You can keep those meals in the plan, or take them off.</p>
+          <div class="row-end"><button class="btn" data-x="no">Back</button><button class="btn danger" data-x="strip">Take them off the plan</button><button class="pill" data-x="keep" autofocus>Keep those meals</button></div>`, {opener:op, wide:true});
+        d.onclick = e => { const x = e.target.closest('[data-x]'); if(!x) return; closeModal(); if(x.dataset.x==='keep') apply(false); else if(x.dataset.x==='strip') apply(true); else chooseModal(it, op); };
+        return false; }});
+    mm.oninput = e => { if(e.target.id==='mpChQ'){ q = e.target.value.trim().toLowerCase(); $('#mpChL').innerHTML = list(); } };
+  }
+
+  /* "Restaurants from": link to a master list, or none */
+  function fromModal(it, op){
+    const f0 = fresh(it), cur = masterOf(f0)?.id || '', ms = mastersList(); let pick = cur;
+    const rad = (v, l, sub) => `<label class="mp-ck mp-rad"><input type="radio" name="mpSrc" value="${esc(v)}"${v===cur ? ' checked' : ''}><span class="mp-st"><b>${esc(l)}</b><span>${esc(sub)}</span></span></label>`;
+    const mm = formModal({title:'Restaurants from', op, action:'Save',
+      body:`${f0.src && !cur ? '<p class="mp-warn"><span>The master list this trip used isn\'t here any more. Pick another, or keep this trip\'s own restaurants.</span></p>' : ''}
+        <p class="note">A master list holds your restaurants for a country. Trips that use it follow its changes and can leave restaurants out.</p>
+        <div class="mp-choose mp-radios" role="radiogroup" aria-label="Master list">${ms.map(o => rad(o.id, o.name, `${plural(own(o).length, 'restaurant')} · ${tripsOf(o).length ? 'used by ' + plural(tripsOf(o).length, 'trip') : 'no trips yet'}`)).join('')}
+        ${rad('', 'This trip only', cur ? 'Keeps a copy of the restaurants you chose, so your plan stays as it is.' : 'This trip has its own list of restaurants.')}</div>`,
+      extra:`<button class="btn" data-x="new">New master list…</button>${cur ? '<button class="btn" data-x="choose">Choose restaurants…</button>' : ''}`,
+      onClick(e){ const x = e.target.closest('[data-x]');
+        if(x?.dataset.x==='choose'){ closeModal(); chooseModal(it, op); return true; }
+        if(x?.dataset.x==='new'){ closeModal(); promptModal({title:'New master list', label:'List name', value:'', placeholder:'e.g. Japan restaurants', action:'Create list', opener:op}).then(n => { if(!n) return;
+          const f = fresh(it), t = newMealItem(n, {template:true, tz:tzOf(f), shops:[]}, f.folderId || '');
+          docPatch('items', f.id, {src:t.id, skip:[]}); render(true); toast(`Created “${n}” and linked this trip`, () => { docPatch('items', f.id, {src:f.src || '', skip:clone(f.skip || [])}); docDel('items', t.id); render(true); }); }); return true; }
+        return false; },
+      onSave(){
+        const v = $('input[name="mpSrc"]:checked', mm)?.value ?? cur; if(v===cur && !(v==='' && fresh(it).src)) return;
+        const f = fresh(it), old = masterOf(f), patch = {src:v, skip:[]};
+        if(old){   /* restaurants this trip used from the old list come along, so the plan stays valid */
+          const k = skipOf(f), keep = own(old).filter(s => !isOwn(f, s.id) && (v==='' ? (!k.has(s.id) || planCount(f, s.id)) : planCount(f, s.id)));
+          if(keep.length) patch.shops = [...own(f), ...clone(keep)];
+        }
+        const nm = v && itemById(v)?.name; save(it, patch, v ? `Using ${nm}` : 'Restaurants copied into this trip'); }});
+  }
+
+  /* turn a trip's own restaurants into a master list (same ids, so the plan stays valid) and link the trip to it */
+  function makeMaster(it, op){
+    const f0 = fresh(it);
+    promptModal({title:'Make a master list', label:'List name', value:((f0.name || 'Trip').replace(/\s*\d{4}$/, '')).trim() + ' restaurants', action:'Create master list', opener:op}).then(n => { if(!n) return;
+      const f = fresh(it), moved = clone(own(f)), t = newMealItem(n, {template:true, tz:tzOf(f), shops:moved}, f.folderId || '');
+      docPatch('items', f.id, {shops:[], src:t.id, skip:[]}); render(true);
+      toast(`Made “${n}” from ${plural(moved.length, 'restaurant')}. This trip now uses it.`, () => { docPatch('items', f.id, {shops:moved, src:f.src || '', skip:clone(f.skip || [])}); docDel('items', t.id); render(true); }); });
+  }
+
+  /* Deleting a master: every trip that uses it first keeps its own copy of the restaurants it needs (used by deleteItem in core.js) */
+  function detach(m){
+    return tripsOf(m).map(t => { const k = skipOf(t), keep = own(m).filter(s => !isOwn(t, s.id) && (!k.has(s.id) || planCount(t, s.id)));
+      return {id:t.id, name:t.name, patch:{shops:[...own(t), ...clone(keep)], src:'', skip:[]}, before:{shops:clone(own(t)), src:t.src || '', skip:clone(t.skip || [])}}; });
+  }
 
   /* ---------- events ---------- */
   function click(e, it){
@@ -341,23 +496,28 @@ TYPE_VIEWS.meal = (() => {
     if(a){ const v = a.dataset.mpAct;
       if(v==='addshop') return shopModal(it, null, a);
       if(v==='trip') return tripModal(it, a);
-      if(v==='list'){ const l = $('.mp-list'); l?.classList.toggle('open'); a.setAttribute('aria-expanded', String(!!l?.classList.contains('open'))); if(l?.classList.contains('open')) l.scrollIntoView({block:'start', behavior:RM ? 'auto' : 'smooth'}); return; }
-      if(v==='tpl'){ promptModal({title:'Save list as template', label:'Template name', value:(it.name || 'Trip') + ' restaurants', action:'Save template', opener:a}).then(n => { if(!n) return;
-        const t = newMealItem(n, {template:true, shops:copyShops(shops(fresh(it)))}); render(true); toast(`Saved template “${n}”`, () => { docDel('items', t.id); render(true); }); }); return; }
+      if(v==='list'){ const l = $('.mp-list'); l?.classList.toggle('open'); u(it).open = !!l?.classList.contains('open'); a.setAttribute('aria-expanded', String(u(it).open)); if(u(it).open) l.scrollIntoView({block:'start', behavior:RM ? 'auto' : 'smooth'}); return; }
+      if(v==='from') return fromModal(it, a);
+      if(v==='choose') return chooseModal(it, a);
+      if(v==='master') return makeMaster(it, a);
       if(v==='newtrip'){ promptModal({title:'New trip', label:'Trip name', value:'', placeholder:'e.g. Japan 2027', action:'Create trip', opener:a}).then(n => { if(!n) return;
-        const t = newMealItem(n, {tz:tzOf(it), shops:copyShops(shops(fresh(it)))}); go('i-' + t.id); }); return; }
+        const t = newMealItem(n, {tz:tzOf(it), src:fresh(it).id, skip:[]}, fresh(it).folderId || ''); go('i-' + t.id); }); return; }
       if(v==='setup'){ const s0 = val('mpStart'), e0 = val('mpEnd'); if(!s0){ $('#mpStart').focus(); return; } if(!e0 || e0 < s0){ $('#mpEnd').focus(); return toast('The last day must be on or after the first day'); }
         if(dayDiff(e0) - dayDiff(s0) > 89) return toast('Trips can be up to 90 days');
-        const from = $('#mpFrom')?.value, src = from && itemById(from);
-        save(it, {start:s0, end:e0, tz:$('#mpTz').value, ...(src ? {shops:copyShops(shops(src))} : {})}, 'Trip set up'); return; }
+        const [mode, sid] = ($('#mpFrom')?.value || '').split(':'), src = sid && itemById(sid);
+        save(it, {start:s0, end:e0, tz:$('#mpTz').value, ...(mode==='link' && src ? {src:src.id, skip:[]} : mode==='copy' && src ? {src:'', skip:[], shops:copyShops(shops(src))} : $('#mpFrom') ? {src:'', skip:[]} : {})}, 'Trip set up'); return; }
     }
+    const mb = e.target.closest('[data-mp-meal]'); if(mb){ const k = mb.dataset.mpMeal, cur = shown(it).map(x => x[0]), next = cur.includes(k) ? cur.filter(x => x!==k) : MEALS.map(x => x[0]).filter(x => x===k || cur.includes(x));
+      if(!next.length) return toast('Keep at least one meal showing'); save(it, {meals:next}); restoreFocus(`[data-mp-meal="${k}"]`); return; }
     const f = e.target.closest('[data-mp-f]'); if(f){ u(it).f = f.dataset.mpF; render(true); restoreFocus(`[data-mp-f="${f.dataset.mpF}"]`); return; }
     const ed = e.target.closest('[data-edit-shop]'); if(ed){ const s = shopOf(it, ed.dataset.editShop); if(s) shopModal(it, s, ed); return; }
     const ad = e.target.closest('[data-add]'); if(ad){ const [d, m] = ad.dataset.add.split('|'); if(!shops(it).length) return shopModal(it, null, ad); return pickModal(it, d, m, ad); }
     const ch = e.target.closest('[data-slot]'); if(ch && ch.closest('.mp-grid')){ slotModal(it, ch.dataset.slot, ch); return; }
   }
   function input(e, it){
-    if(e.target.matches('[data-mp-q]')){ u(it).q = e.target.value; const box = $('[data-shops]'); if(!box) return;
+    if(e.target.id==='mpFrom') return fromNote();
+    if(e.target.matches('[data-mp-tz]')) return save(it, {tz:e.target.value}, 'Destination time saved');
+    if(e.target.matches('[data-mp-q],[data-mp-c]')){ if(e.target.matches('[data-mp-c]')) u(it).c = e.target.value; else u(it).q = e.target.value; const box = $('[data-shops]'); if(!box) return;
       const tmp = document.createElement('div'); tmp.innerHTML = listHTML(it, !!e.target.closest('.wide')); box.innerHTML = tmp.querySelector('[data-shops]').innerHTML; }
   }
   function keydown(e, it){
@@ -384,5 +544,5 @@ TYPE_VIEWS.meal = (() => {
   }
   const openCount = it => alerts(it).filter(x => x.st.k==='open').length;
 
-  return {wide:true, render:view, click, input, keydown, homeRows, openCount, parseRule, opensAt, newShortcut(it, op){ shopModal(it, null, op); }, focusStart(){}};
+  return {wide:true, render:view, click, input, keydown, homeRows, openCount, detach, parseRule, opensAt, newShortcut(it, op){ shopModal(it, null, op); }, focusStart(){}};
 })();

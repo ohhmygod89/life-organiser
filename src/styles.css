@@ -124,10 +124,6 @@ kbd{font:600 var(--fs-xs)/1.5 var(--font);background:var(--fill);border-radius:v
 .wrap.wide{max-width:none}
 
 /* item header */
-.ihead{display:flex;align-items:flex-start;gap:14px;min-width:0}
-.ihead .ti{width:40px;height:40px;border-radius:var(--r-m);display:grid;place-items:center;background:var(--c,var(--ctl));color:#fff;flex:none;margin-top:4px}
-.ihead .ti svg{width:21px;height:21px}
-.ihead-t{flex:1;min-width:0}
 .eyebrow{font-size:var(--fs-m);color:var(--muted);letter-spacing:-.01em;margin:0}
 .title-in{width:100%;border:0;background:none;outline:none;padding:0 6px;margin:0 -6px;border-radius:var(--r-m);font:600 var(--fs-3xl)/1.15 var(--font);letter-spacing:-.03em;color:var(--fg)}
 .title-in:hover{background:color-mix(in srgb,var(--fg) 4%,transparent)}
@@ -885,7 +881,6 @@ html{overscroll-behavior:none}
 .nav-item .ti{background:none;color:var(--icon)}
 .nav-item .ti svg{width:17px;height:17px}
 .nav-item[aria-current="page"] .ti{color:var(--fg)}
-.ihead .ti{background:var(--fill);color:var(--icon)}
 .type-opt .ti{background:var(--fill);color:var(--icon)}
 .s-ic{background:var(--fill);color:var(--icon)}
 .lrow .m i{background:var(--icon)!important}
@@ -1146,7 +1141,6 @@ body.placing,body.placing *{cursor:copy!important}
 .pbars rect.ol{stroke-width:.6}
 .pbars.p-none{opacity:.45}
 @media (max-width:860px){ .kb-ctl{left:50%;transform:translateX(-50%)} }
-.ihead-t .eyebrow{margin:2px 0 0}
 /* task window subtasks: no dividers, even spacing; the reason box isn't clipped; the add row lines up */
 .ci,.ci.add{border-bottom:0}
 .ci-m{gap:6px}
@@ -1551,16 +1545,7 @@ kbd{background:var(--fill);border-radius:var(--r-s);box-shadow:none}
 
 /* ---------- gradient heroes (Pulse): Home stat tiles and the item header ---------- */
 .pal-lav{--pal:var(--pal-lav)}.pal-blue{--pal:var(--pal-blue)}.pal-coral{--pal:var(--pal-coral)}.pal-pink{--pal:var(--pal-pink)}.pal-green{--pal:var(--pal-green)}.pal-peach{--pal:var(--pal-peach)}
-.ihead,.ri,.menu .sw{background:var(--pal,var(--pal-lav))}
-.ihead{position:relative;isolation:isolate;overflow:hidden;color:#fff;border:0;text-shadow:0 1px 2px rgba(0,0,0,.12);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.40),inset 0 0 0 1px rgba(255,255,255,.12),var(--shadow-card)}
-.ihead::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background-image:var(--grain);background-size:180px;opacity:.2;mix-blend-mode:overlay}
-.ihead::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
-  background:radial-gradient(70% 70% at 100% -8%,rgba(255,255,255,.24),transparent 62%),linear-gradient(150deg,rgba(24,12,56,.14),transparent 58%)}   /* frosted highlight */
-:is(.ihead):focus-visible,:is(.ihead) :focus-visible{outline-color:#fff}
-/* translucent white circle (top right): Pulse's little arrow button */
-.ihead .ti{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.25);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);text-shadow:none}
-.ihead .ti svg{width:14px;height:14px}
+.ri,.menu .sw{background:var(--pal,var(--pal-lav))}
 
 /* Home tiles: icon + label top left, big medium-weight value bottom left, soft caption under it */
 .stats{gap:12px}
@@ -1573,16 +1558,6 @@ kbd{background:var(--fill);border-radius:var(--r-s);box-shadow:none}
 .hd2 .eyebrow,.hd2 h1.big{font-size:clamp(1.55rem,3.4vw,2.3rem);font-weight:500;letter-spacing:-.04em;line-height:1.1;margin:0}
 .hd2 .eyebrow{color:var(--ctl)}
 
-/* Item header: one compact gradient hero per page (title bottom left, type icon in the little circle) */
-.ihead{align-items:flex-end;gap:14px;padding:16px 18px 18px 20px;border-radius:var(--r-2xl);min-height:112px}
-.ihead .ti{position:absolute;top:13px;right:13px;margin:0}
-.ihead-t{flex:1;min-width:0;align-self:flex-end}
-.ihead .title-in{color:#fff;font-size:var(--fs-3xl);font-weight:500;letter-spacing:-.04em;line-height:1.1;padding:2px 8px;margin:0 -8px;border-radius:var(--r-m);max-width:calc(100% - 28px)}
-.ihead .title-in::placeholder{color:rgba(255,255,255,.72)}
-.ihead .title-in:hover{background:rgba(255,255,255,.14)}
-.ihead .title-in:focus{background:rgba(255,255,255,.2);box-shadow:0 0 0 2px rgba(255,255,255,.85)}
-.ihead .eyebrow{color:rgba(255,255,255,.78);margin-top:3px;font-weight:400;font-size:var(--fs-s)}
-@media (max-width:860px){.ihead{padding:14px 16px 16px 18px;min-height:104px}.ihead .title-in{font-size:var(--fs-2xl)}}
 
 /* Kanban stack headers: clean white cards with a small gradient dot (Pulse "Main trends" headers), not a second hero */
 .lane-hi{background:var(--panel);color:var(--fg);border:0;border-radius:var(--r-xl);padding:8px 8px 8px 18px;min-height:56px;gap:10px;box-shadow:var(--shadow-card)}
@@ -1852,7 +1827,6 @@ kbd{background:var(--fill);border-radius:var(--r-s);box-shadow:none}
 @media (max-width:560px){.panel-h{flex-wrap:wrap}.panel-h .caption{margin-left:0;flex-basis:100%}}
 /* big titles stay big on touch screens (the 16px rule is a minimum that stops iOS zooming into fields) */
 @media (max-width:860px){
-  .ihead .title-in{font-size:var(--fs-2xl)!important}
   .lane-name{font-size:var(--fs-l)!important}
   .sh-top .t-input,.t-input{font-size:var(--fs-xl)!important}
 }
@@ -1943,14 +1917,6 @@ h1.big{font-weight:500;letter-spacing:-.04em}
 .stats:not(.home-stats) .stat b{margin-top:auto;font-size:var(--fs-3xl);font-weight:500;letter-spacing:-.045em;line-height:1;color:var(--fg)}
 .stats:not(.home-stats) .stat .s-cap{margin-top:7px;font-size:var(--fs-s);font-weight:400;color:var(--muted)}
 @media (max-width:820px){.stats:not(.home-stats) .stat{min-height:124px}.stats:not(.home-stats) .stat b{font-size:var(--fs-2xl)}}
-/* item header circle = the Home tile circle */
-.ihead .ti{top:12px;right:12px;width:30px;height:30px;background:rgba(255,255,255,.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);opacity:1;color:#fff}
-.ihead .ti svg{width:14px;height:14px;opacity:1}
-@media (max-width:820px){.ihead .ti{top:11px;right:11px}}
-.ihead .ti{width:32px;height:32px;background:rgba(255,255,255,.26);box-shadow:inset 0 0 0 1px rgba(255,255,255,.62);-webkit-backdrop-filter:blur(10px) brightness(.84);backdrop-filter:blur(10px) brightness(.84)}
-.ihead .ti{top:12px;right:12px}
-@media (max-width:820px){.ihead .ti{top:11px;right:11px}}
-.ihead .ti{background:rgba(255,255,255,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),0 1px 3px rgba(40,30,90,.14)}
 
 /* ===================================================================== round 3: Pulse layout and spacing ===================================================================== */
 :root{--side-w:236px;--r-card:20px;--r-item:12px;--side-act:rgba(17,17,19,.065);--side-hov:rgba(17,17,19,.035)}
@@ -2069,7 +2035,6 @@ body.nav-dragging .nav-list{transition:none}
 .stats:not(.home-stats) .stat .s-lab{font-size:var(--fs-xs)}
 .stats:not(.home-stats) .stat b{font-size:var(--fs-2xl)}
 .stats:not(.home-stats) .stat .s-cap{font-size:var(--fs-xs);margin-top:5px}
-.ihead .ti{width:30px;height:30px}
 .seg button{font-size:var(--fs-s);padding:0 13px;min-height:28px}
 .toolbar{gap:10px}
 .yr b{font-size:var(--fs-m)}
@@ -2229,15 +2194,7 @@ body.nav-dragging .nav-list{transition:none}
 .br-r .nd-t.overdue{color:var(--down);font-weight:600}.br-r .nd-t.soon{color:var(--warn);font-weight:600}
 .br-r .nd-t{color:var(--muted)}
 
-/* gradient text contrast: the deep stop and a soft dark scrim sit under the text (label top-left, value and caption bottom-left);
-   the bloom stays top-right, away from the text */
-:root{--scrim-t:rgba(20,10,52,.4);--scrim-b:rgba(20,10,52,.5)}
-.ihead::after{background:radial-gradient(62% 62% at 100% -8%,rgba(255,255,255,.20),transparent 62%),radial-gradient(125% 62% at 0% 0%,var(--scrim-t),transparent 74%),radial-gradient(115% 82% at 0% 104%,var(--scrim-b),transparent 76%)}
-.ihead{text-shadow:0 1px 2px rgba(10,4,32,.22)}
-@media (max-width:860px){.ihead .eyebrow{color:rgba(255,255,255,.96);font-size:var(--fs-s);font-weight:500}}
 .br-st.st-over{color:color-mix(in srgb,var(--down) 82%,#000)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--scrim-b:rgba(20,10,52,.6)}}
-:root[data-theme="dark"]{--scrim-b:rgba(20,10,52,.6)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .br-st.st-over{color:var(--down)}}
 :root[data-theme="dark"] .br-st.st-over{color:var(--down)}
 
@@ -2277,12 +2234,8 @@ body.nav-dragging .nav-list{transition:none}
 .tbl th button{font-size:inherit}
 
 /* round 4 (item 6): focus rings that are real 2px outlines and visible on every surface */
-:is(.ihead):focus-visible{outline:2px solid #111;outline-offset:2px}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) :is(.ihead):focus-visible{outline-color:#fff}}
-:root[data-theme="dark"] :is(.ihead):focus-visible{outline-color:#fff}
 .search input:focus,.search input:focus-visible{outline:2px solid var(--fg);outline-offset:1px;box-shadow:none}
 
-@media (max-width:860px){.ihead .title-in:focus,.ihead .title-in:focus-visible{outline:2px solid #fff;outline-offset:1px;box-shadow:none}}
 
 /* round 4 (item 6): phone search results inside the menu while typing */
 .side-res{display:none}
@@ -2347,8 +2300,6 @@ body.nav-dragging .nav-list{transition:none}
 /* toast: size to its text (left:50% would otherwise cap it at half the screen and wrap short messages) */
 .toast{width:max-content}
 
-/* item title: sized to its text by fitTitle() in core.js, never wider than the header */
-.ihead .title-in{width:auto;max-width:100%;flex:none}
 
 /* ===== Stack header: no card, just the name, counts and ⋯ on the page background ===== */
 .lane-hi{background:none;box-shadow:none;color:var(--fg);align-items:center;padding-left:4px}
@@ -2404,8 +2355,6 @@ body.nav-dragging .nav-list{transition:none}
 @media (min-width:861px) and (prefers-reduced-motion:reduce){ body.side-rail .side,body.side-rail .side *,.shell{transition:none!important} }
 @media (max-width:860px){ .side-top #sideToggle{display:none} }
 .side-card{gap:10px}
-/* Item name while editing: a soft field, no hard border */
-.ihead .title-in:focus,.ihead .title-in:focus-visible{outline:none!important;background:rgba(255,255,255,.22)!important;box-shadow:none!important}
 @media (max-width:760px){.lane-hi{row-gap:0;padding-top:2px;padding-bottom:4px;min-height:0}.lane-hi .count{margin-top:-2px}}
 
 /* Stack names: larger, so each stack stands out */
@@ -2472,8 +2421,6 @@ body{cursor:default}
 .lane-hi .lane-mv ~ .lane-more{margin-left:0}
 /* inline editing on cards: room after the last character */
 .card .tt[contenteditable],.card .ctt[contenteditable]{padding:1px 14px 1px 4px;margin:-1px -4px}
-/* desktop header card: the mobile gradient card, a bit shorter */
-@media (min-width:861px){ .ihead{min-height:150px} }
 
 /* ===== Gantt chart item (type 'gantt'; classes gc-*) ===== */
 .gc{--gl:color-mix(in srgb,var(--fg) 8%,transparent);--gcwe:color-mix(in srgb,var(--fg) 3.6%,transparent);--gcsel:color-mix(in srgb,var(--fg) 5%,var(--panel));display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -2685,17 +2632,6 @@ body > .gc-row.sortable-fallback .gc-nm{flex:1;font-size:13px}
 @media (pointer:coarse){ #gMs{min-height:40px} }
 /* ===== 1.0.1-beta.10 ===== */
 .title-measure{position:absolute;visibility:hidden;white-space:pre;pointer-events:none;left:-9999px;top:0}
-/* header title box: hugs the text (not a tall slab) */
-.ihead .title-in{line-height:1.08;padding:1px 10px;margin-left:-10px;border-radius:12px}
-/* "No colour" header: a plain card with dark text */
-.ihead.pal-none{background:var(--panel)!important;color:var(--fg);text-shadow:none;box-shadow:var(--shadow-card)}
-.ihead.pal-none::before,.ihead.pal-none::after{display:none}
-.ihead.pal-none .title-in{color:var(--fg);text-shadow:none}
-.ihead.pal-none .title-in::placeholder{color:var(--muted)}
-.ihead.pal-none .title-in:hover{background:var(--fill-2)}
-.ihead.pal-none .title-in:focus,.ihead.pal-none .title-in:focus-visible{background:var(--fill-2)!important}
-.ihead.pal-none .eyebrow{color:var(--muted)}
-.ihead.pal-none .ti{background:var(--fill-2);color:var(--fg);box-shadow:none}
 .menu .sw.pal-none{background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--sep)}
 /* editing always looks the same, whether or not the mouse is over the field (hover never overrides editing) */
 .card:not(.is-done) .tt[contenteditable],.card:not(.is-done) .tt[contenteditable]:hover,.card .ctt[contenteditable],.card .ctt[contenteditable]:hover{background:var(--panel);box-shadow:0 0 0 2px var(--accent-ring)}
@@ -2711,25 +2647,10 @@ body > .gc-row.sortable-fallback .gc-nm{flex:1;font-size:13px}
 :is(.lane-name,.blk-name,.log-t,.t-input,.ci input[type=text]):hover,.lane-hi .lane-name:hover{background:var(--edit-hover)}
 .card .tt[contenteditable],.card .tt[contenteditable]:hover,.card:not(.is-done) .tt[contenteditable],.card:not(.is-done) .tt[contenteditable]:hover,
 .card .ctt[contenteditable],.card .ctt[contenteditable]:hover{outline:none!important;box-shadow:none!important;background:var(--edit-bg)!important}
-.ihead .title-in:is(:focus,:focus-visible){outline:none!important;box-shadow:none!important}
-.ihead.pal-none .title-in:is(:focus,:focus-visible){background:var(--edit-bg)!important}
 /* boxed fields (task window, forms): the box just deepens a little while you type */
 :is(.field-in,.txt-in,.prop-in,.sheet textarea.notes,.ci-f .ci-who,.note-edit,.add-input):is(:focus,:focus-visible){outline:none!important;box-shadow:none!important;background:var(--fill)!important}
 .nsheet .ns-in:is(:focus,:focus-visible):not([aria-invalid="true"]){outline:none!important;box-shadow:none!important;background:var(--fill)!important}
-/* the edit box hugs its text, so the caret always sits right after the last letter */
-.ihead .title-in{padding:0 8px;margin-left:-8px;border-radius:9px}
 
-/* ===== Item header card: compact, like a Pulse hero card ===== */
-@media (min-width:861px){
-  .ihead{min-height:98px;padding:14px 20px 15px 22px}
-  .ihead .title-in{font-size:29px;line-height:1.12;letter-spacing:-.035em;max-width:calc(100% - 44px)}
-  .ihead .eyebrow{margin-top:1px;line-height:1.3}
-}
-@media (max-width:860px){
-  .ihead{min-height:86px;padding:12px 16px 13px 18px}
-  .ihead .title-in{font-size:26px!important;line-height:1.12;max-width:calc(100% - 40px)}
-  .ihead .eyebrow{margin-top:1px;line-height:1.3}
-}
 
 /* ===== 1.0.1-beta.13 ===== */
 /* "Pick a date…": the real date field shown beside the row */
@@ -3121,3 +3042,68 @@ body.mp-dragging .mp-add{opacity:0!important}
   .mp-slots:empty{min-height:36px}
 }
 @media (pointer:coarse){.mp-add{opacity:1}.mp-chip{cursor:pointer}}
+
+/* ===== 1.0.1-beta.21: item header without a banner ===== */
+/* just the title and one quiet line under it: type icon, folder (phone), edit date */
+.ihead{display:block;position:static;min-width:0;padding:2px 0 0;margin:0;background:none;box-shadow:none;border-radius:0}
+.ihead .title-in{display:block;width:auto;max-width:100%;font:600 32px/1.12 var(--font);letter-spacing:-.035em;color:var(--fg);padding:2px 8px;margin:-2px -8px;border-radius:10px}
+.ihead .title-in::placeholder{color:var(--muted);opacity:.7}
+.ihead .title-in:hover{background:var(--edit-hover)}
+.ihead .title-in:is(:focus,:focus-visible){outline:none;box-shadow:none;background:var(--edit-bg)}
+.ihead .eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;margin:5px 0 0;font-size:var(--fs-s);line-height:1.4;color:var(--muted);letter-spacing:0}
+.ihead .ih-ic{display:inline-grid;place-items:center;color:var(--icon);flex:none}
+.ihead .ih-ic svg{width:14px;height:14px}
+@media (max-width:860px){
+  .ihead .title-in{font-size:27px!important;line-height:1.14}
+  .eb-folder + .eb-date::before{content:"·";margin-right:6px}
+}
+
+/* ===== 1.0.1-beta.21: meal planner, master lists ===== */
+.mp-bar{margin-bottom:10px}
+.mp-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px}
+.mp-row{grid-template-columns:112px repeat(var(--mc,3),minmax(0,1fr))}
+.mp-meals button{display:inline-flex;align-items:center;gap:6px}
+.mp-hc{font-style:normal;font-size:var(--fs-2xs);font-weight:600;min-width:17px;height:17px;padding:0 5px;border-radius:9px;display:inline-grid;place-items:center;background:var(--fg);color:var(--bg)}
+.mp-from b{font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-from .mp-fl{color:var(--muted);font-weight:400}
+.mp-chip .mp-cu{font-size:var(--fs-2xs);line-height:1.2;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-chip.ms-missing{background:transparent;box-shadow:inset 0 0 0 1px var(--sep);border-style:dashed}
+.mp-chip.ms-missing .mp-ct,.mp-chip.ms-missing .mp-cs{color:var(--muted);padding-left:0}
+.mp-warn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--panel);box-shadow:inset 3px 0 0 var(--warn);font-size:var(--fs-s)}
+.mp-warn span{flex:1 1 260px;min-width:0}
+.mp-src{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;margin:-2px 2px 0;font-size:var(--fs-xs);color:var(--muted)}
+.mp-src b{color:var(--fg);font-weight:600}
+.mp-src .link{font-size:var(--fs-xs);margin-left:auto;padding:2px 0}
+.mp-onote{margin:0;padding:8px 12px;border-radius:10px;background:var(--fill);font-size:var(--fs-s);color:var(--muted)}
+.mp-onote b{color:var(--fg);font-weight:600}
+.mp-usedby{margin:-4px 0 14px;font-size:var(--fs-s);color:var(--muted);max-width:70ch}
+.mp-usedby .link{font-size:inherit;padding:0}
+.mp-fr{display:flex;flex-wrap:wrap;gap:8px}
+.mp-fr .mp-cf{flex:1 1 150px;min-width:0;width:auto}
+.mp-tz{display:flex;flex-direction:column;gap:2px}
+.mp-tz .lbl{font-size:var(--fs-2xs)}
+.mp-wide{grid-column:1/-1}
+.mp-hint-s{font-size:var(--fs-xs);color:var(--muted);min-height:1.2em}
+.mp-choose{display:flex;flex-direction:column;gap:2px;max-height:min(48vh,420px);overflow:auto;margin:6px -4px 10px;padding:0 4px}
+.mp-grp h3{display:flex;justify-content:space-between;gap:8px;font-size:var(--fs-s);font-weight:600;margin:10px 0 2px;padding:0 8px}
+.mp-grp h3 span{font-weight:400;color:var(--muted)}
+.mp-ck{display:flex;align-items:center;gap:12px;padding:7px 8px;border-radius:10px;cursor:pointer;min-height:44px}
+.mp-ck:hover{background:var(--fill)}
+.mp-ck input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--fg)}
+.mp-ck .mp-st{flex:1}
+.mp-pl{font-style:normal;flex:none;font-size:var(--fs-xs);color:var(--muted)}
+.mp-chbar{display:flex;align-items:center;gap:8px;font-size:var(--fs-s);color:var(--muted);margin-top:8px}
+.mp-chbar .btn.sm{min-height:30px;padding:4px 12px;font-size:var(--fs-s)}
+.mp-radios{max-height:min(46vh,380px)}
+@media (max-width:760px){
+  .mp-row{grid-template-columns:1fr}
+  .mp-list.wide{display:flex;order:0}
+  .mp-tools{gap:8px}
+  .mp-meals{flex:1 1 100%;order:5}
+  .mp-meals button{flex:1;justify-content:center;min-height:34px}
+  .mp-from{max-width:100%}
+  .mp-bar .chip-btn[data-mp-act="tpl"]{display:none}
+}
+@media (pointer:coarse){.mp-q,.mp-cf,.mp-tz select{font-size:16px}}
+.mp-tools .chip-btn{white-space:nowrap}
+.mp-tools .chip-btn svg{width:14px;height:14px}

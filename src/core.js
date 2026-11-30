@@ -525,7 +525,6 @@ function navContextMenu(e){
   if(menuEl) $('#side').classList.add('peek');   // the auto-hiding sidebar stays open while its menu is up
 }
 $('#side').addEventListener('contextmenu', navContextMenu);
-$('#content').addEventListener('contextmenu', e => { const h = e.target.closest('.ihead[data-hid]'); if(!h || matchMedia('(max-width:860px)').matches) return; const it = itemById(h.dataset.hid); if(!it) return; e.preventDefault(); headMenu(it, h.querySelector('.title-in')||h); });
 /* Delete (or ⌘⌫ on a Mac) on a focused menu item deletes it, after the usual confirmation and with Undo */
 $('#side').addEventListener('keydown', e => {
   const a = e.target.closest?.('.nav-item[data-id]'); if(!a) return;
@@ -538,8 +537,7 @@ function renderBar(){
 }
 
 /* ----- phone dock: ☰ always; Filter and + New task only on Kanban pages (CSS shows the dock on phones only) ----- */
-const PALETTE_BY_TYPE = {kanban:'lav', bills:'coral', tracker:'blue', gantt:'pink', meal:'green', page:'green'};   // item page header palette (see REDESIGN.md)
-const TILE_PALS = [['lav','Lavender'],['blue','Sky'],['coral','Coral'],['pink','Rose'],['peach','Peach'],['green','Mint']];   // item header colours
+const TILE_PALS = [['lav','Lavender'],['blue','Sky'],['coral','Coral'],['pink','Rose'],['peach','Peach'],['green','Mint']];   // colours offered for Gantt sections
 function kbFilterCount(){ const V = S.tasksView; return (V.quick!=='open') + V.boards.size + (V.bb?1:0) + (V.og?1:0); }   // filters away from the defaults
 function renderDock(){
   const it = currentItem(), onK = !!it && it.type==='kanban' && !S.q;
@@ -585,18 +583,12 @@ function fitTitle(el = $('#itemTitle')){
   el.style.width = Math.ceil(w + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 3) + 'px';
 }
 const yearDate = iso => { const d=new Date(iso); return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear(); };   // 11 Nov 2026
-/* Item header colour: chosen per item (kept with the item, so it syncs), else the type's default */
-const headPal = it => it.pal==='none' ? 'none' : TILE_PALS.some(x=>x[0]===it.pal) ? it.pal : (PALETTE_BY_TYPE[it.type]||'lav');
-function headMenu(it, at){
-  const sw = (k, name) => `<i class="sw pal-${k}" aria-hidden="true"></i><span>${esc(name)}</span>`, cur = it.pal==='none' || TILE_PALS.some(x=>x[0]===it.pal) ? it.pal : '';
-  openMenu(at, [{head:'Title colour'}, {html:sw(PALETTE_BY_TYPE[it.type]||'lav','Default'), label:'Default', value:'', checked:!cur}, {sep:true}, ...TILE_PALS.map(([k,n])=>({html:sw(k,n), label:n, value:k, checked:cur===k})), {sep:true}, {html:sw('none','No colour'), label:'No colour', value:'none', checked:cur==='none'}],
-    v => { docPatch('items', it.id, {pal:v}); render(true); }, 'Title colour', 'menu-pal');
-}
+/* Item header (beta.21): no banner, just the editable title with a quiet line under it (type icon, folder, edit date).
+   The old per-item header colour (it.pal) is left in the data but no longer used. */
 function headHTML(it){
-  const f = folderById(it.folderId);
-  return `<div class="ihead pal-${headPal(it)}" data-hid="${esc(it.id)}"><span class="ti" style="--c:${itemColor(it)}" aria-hidden="true">${ICON[it.type]}</span>
-    <div class="ihead-t"><input class="title-in" id="itemTitle" value="${esc(it.name||'')}" placeholder="Untitled" aria-label="${TYPES[it.type].label} name" maxlength="80">
-    <p class="eyebrow">${f?`<span class="eb-folder">${esc(f.name)} · </span>`:''}${it.updated?'Edited '+esc(shortDate(it.updated)):''}</p></div></div>`;
+  const f = folderById(it.folderId), tl = TYPES[it.type].label + (it.template ? ' (master list)' : '');
+  return `<div class="ihead" data-hid="${esc(it.id)}"><input class="title-in" id="itemTitle" value="${esc(it.name||'')}" placeholder="Untitled" aria-label="${esc(TYPES[it.type].label)} name" maxlength="80">
+    <p class="eyebrow"><span class="ih-ic" title="${esc(tl)}" aria-hidden="true">${ICON[it.type]}</span>${f?`<span class="eb-folder">${esc(f.name)}</span>`:''}${it.updated?`<span class="eb-date">Edited ${esc(shortDate(it.updated))}</span>`:''}</p></div>`;
 }
 
 /* ----- Home ----- */
@@ -1110,12 +1102,15 @@ async function deleteItem(it, opener){
   const tasks = it.type==='kanban' || it.type==='gantt' ? S.tasks.filter(t=>parts.some(p=>p.id===t.boardId)) : [];
   const rows = S.rows.filter(r=>r.itemId===it.id || parts.some(p=>p.id===r.itemId));
   const what = it.type==='kanban' ? plural(parts.length,'stack')+' and '+plural(tasks.length,'task') : it.type==='gantt' ? plural(parts.length,'section')+' and '+plural(tasks.length,'task') : it.type==='page' ? plural(parts.length,'block') : it.type==='tracker' ? plural((it.points||[]).length,'entry').replace('entrys','entries') : it.type==='bills' ? plural((it.bills||[]).length,'bill') : '';
-  const ok = await confirmModal({title:`Delete “${it.name}”?`, body:`This deletes the ${TYPES[it.type].label.toLowerCase()}${what?' and its '+what:''}. You can undo for a few seconds.`, action:'Delete', opener});
+  /* a Meal planner master list that trips use: each of those trips keeps its own copy of the restaurants it needs */
+  const detach = it.type==='meal' && it.template ? TYPE_VIEWS.meal.detach(it) : [];
+  const ok = await confirmModal({title:`Delete “${it.name}”?`, body:`This deletes the ${TYPES[it.type].label.toLowerCase()}${what?' and its '+what:''}.${detach.length?` ${plural(detach.length,'trip')} use${detach.length===1?'s':''} this list (${esc(detach.map(d=>d.name||'Untitled').join(', '))}); each keeps its own copy of the restaurants and its meal plan.`:''} You can undo for a few seconds.`, action:'Delete', opener});
   if(!ok) return;
   const snap = clone(it), ps = clone(parts), ts = clone(tasks), rs = clone(rows);
+  detach.forEach(d=>docPatch('items', d.id, d.patch));
   ts.forEach(t=>docDel('tasks', t.id)); rs.forEach(r=>docDel('rows', r.id)); ps.forEach(p=>docDel('items', p.id)); docDel('items', it.id);
   if(S.route.id===it.id) go('home'); else render(true);
-  toast('Deleted “'+it.name+'”', () => { docSet('items', snap); ps.forEach(p=>docSet('items', p)); ts.forEach(t=>docSet('tasks', t)); rs.forEach(r=>docSet('rows', r)); });
+  toast('Deleted “'+it.name+'”', () => { docSet('items', snap); ps.forEach(p=>docSet('items', p)); ts.forEach(t=>docSet('tasks', t)); rs.forEach(r=>docSet('rows', r)); detach.forEach(d=>docPatch('items', d.id, d.before)); });
 }
 
 /* 1.0.0-beta.19, once: old Kanban boards become stacks inside one "Kanban"; every old note, checklist and table
