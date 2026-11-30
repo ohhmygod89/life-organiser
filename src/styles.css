@@ -3135,3 +3135,8 @@ body.mp-dragging .mp-add{opacity:0!important}
   .row-end.mp-stack > .btn{order:0}
   .row-end.mp-stack > [data-x="no"]{order:9}
 }
+/* the restaurant dialog's "Booking opens" choice: four options make a 2×2 grid on a phone instead of running into each other */
+@media (max-width:560px){
+  .mp-sbody .seg.full{display:grid;grid-template-columns:1fr 1fr;gap:3px;border-radius:16px;padding:3px}
+  .mp-sbody .seg.full button{white-space:nowrap;border-radius:12px;min-width:0}
+}

@@ -2,6 +2,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Everything before 1.0.0 is a beta of the first version.
 
+## [1.0.1-beta.21] - 2026-11-29
+### Added
+- Meal planner: master restaurant lists. A master (e.g. "Japan restaurants") is edited in one place; trips link to it, untick restaurants they don't want (Choose restaurants), and can add trip-only extras. "Make master list" turns a trip's own restaurants into a master and links the trip, keeping its plan.
+- Meal planner: choose which of Breakfast, Lunch and Dinner show for a trip. Hidden meals keep what's planned and show a count.
+- Meal planner: each planned meal shows its food type (Ramen, Tonkatsu…).
+### Changed
+- Every page: the coloured banner around the title is gone, leaving a plain title with a small line underneath. The Title colour menu is removed.
+- Meal planner: Delete on a master restaurant inside a trip offers "Leave out of this trip" first; deleting from the master always asks first.
+- New meal planners start with an empty restaurant list unless made from a master.
+### Fixed
+- Changes that touch two items (making or deleting a master list) save in a safe order, so a failed save can't leave a trip without its restaurants.
+- Meal planner: on phones the "Booking opens" options no longer run into each other.
+
 ## [1.0.1-beta.20] - 2026-11-24
 ### Added
 - Meal planner, a new item type for trips: days down the side, Breakfast / Lunch / Dinner across. Your restaurant list sits on the right; drag a restaurant into a meal (it greys out in the list once planned), drag meals between days, or back onto the list to take them out. On a phone, tap + in a meal to pick a restaurant.
