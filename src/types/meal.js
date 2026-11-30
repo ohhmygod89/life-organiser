@@ -180,7 +180,7 @@ TYPE_VIEWS.meal = (() => {
       if(!s) return `<div class="mp-chip ms-missing" data-slot="${esc(sl.id)}" tabindex="0" role="button" aria-label="Missing restaurant, ${esc(MEAL_NAME[meal])} ${esc(dayLabel(date))}"><span class="mp-cn"><span class="mp-ct">Missing restaurant</span></span><span class="mp-cs">Not in this trip's list</span></div>`;
       const x = state(it, s, sl, date), cu = (s.cuisine || '').trim();
       return `<div class="mp-chip ms-${x.k}" data-slot="${esc(sl.id)}" tabindex="0" role="button" aria-label="${esc(s.name)}${cu ? ', ' + esc(cu) : ''}, ${esc(MEAL_NAME[meal])} ${esc(dayLabel(date))}: ${esc(x.t)}">
-        ${cu ? `<span class="mp-cu">${esc(cu)}</span>` : ''}<span class="mp-cn">${kindIcon(s)}<span class="mp-ct">${esc(s.name)}</span></span><span class="mp-cs">${esc(x.t)}${x.k==='soon' ? ' · ' + relText(x.d) : ''}</span></div>`; }).join('');
+        <span class="mp-cn">${kindIcon(s)}<span class="mp-ct">${cu ? `<span class="mp-cu">${esc(cu)}</span><span class="mp-cu" aria-hidden="true"> · </span>` : ''}${esc(s.name)}</span></span><span class="mp-cs">${esc(x.t)}${x.k==='soon' ? ' · ' + relText(x.d) : ''}</span></div>`; }).join('');
     const mealBtn = ([k, l]) => { const on = mk.includes(k), c = hid[k];
       return `<button data-mp-meal="${k}" aria-pressed="${on}" title="${on ? 'Showing ' + l.toLowerCase() : l + ' is hidden' + (c ? '. Its ' + plural(c, 'planned meal') + (c===1 ? ' is' : ' are') + ' kept and still counted.' : '')}">${l}${!on && c ? `<i class="mp-hc" aria-label="${plural(c, 'planned meal')} hidden">${c}</i>` : ''}</button>`; };
     root.innerHTML = `<div class="mp" data-mp="${esc(it.id)}" style="--mc:${ms.length}">
