@@ -3074,7 +3074,12 @@ body.mp-dragging .mp-add{opacity:0!important}
 .mp-from b{font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mp-from .mp-fl{color:var(--muted);font-weight:400}
 /* the food type sits on the same line as the name, in muted ink: "Ramen · Ginza Hachigou" */
-.mp-chip .mp-ct .mp-cu{color:var(--muted);font-weight:400}
+.mp-chip .mp-ct .mp-cu,.mp-chip .mp-ct .mp-sep{color:var(--muted);font-weight:400}
+/* the walk-in / booking icon sits on the status line, next to "Walk-in", "Book now", "Booked · 19:00"… and takes its colour */
+.mp-chip .mp-cs{display:flex;align-items:center;gap:5px;padding-left:0}
+.mp-chip .mp-cs .mp-k{color:inherit}
+.mp-chip .mp-cs .mp-k svg{width:12px;height:12px}
+.mp-chip .mp-cst{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .mp-chip.ms-missing{background:transparent;box-shadow:inset 0 0 0 1px var(--sep);border-style:dashed}
 .mp-chip.ms-missing .mp-ct,.mp-chip.ms-missing .mp-cs{color:var(--muted);padding-left:0}
 .mp-warn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--panel);box-shadow:inset 3px 0 0 var(--warn);font-size:var(--fs-s)}
