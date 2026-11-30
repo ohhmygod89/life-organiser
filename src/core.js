@@ -184,13 +184,15 @@ const Store = {
   },
   watch(col, onData, onErr){ return this.db.collection(col).onSnapshot(s => onData(s.docs.map(d=>({...d.data(), id:d.id})), s.metadata?.fromCache), onErr); },
   watchDoc(path, onData, onErr){ return this.db.doc(path).onSnapshot(s => onData(s.exists ? s.data() : null), onErr); },
+  /* returns a promise that resolves true once the write succeeded, false when it failed (and onFail rolled it back); it never rejects */
   run(path, fn, onFail){
-    if(!this.db){ toast('Not connected, so this change was not saved.', null, true); onFail&&onFail(); render(); return Promise.resolve(); }
+    if(!this.db){ toast('Not connected, so this change was not saved.', null, true); onFail&&onFail(); render(); return Promise.resolve(false); }
     const prev = this.chains[path] || Promise.resolve();
-    const next = prev.then(() => fn(this.db.doc(path))).catch(e => {
+    const next = prev.then(() => fn(this.db.doc(path))).then(() => true).catch(e => {
       console.warn(e);
       if(onFail){ onFail(); render(true); refreshOverlays(); }
       toast(e && e.code==='quota_exceeded' ? 'Storage is full. Delete some items, then try again.' : (onFail ? 'Couldn’t save that change, so it was undone. Check your connection.' : 'Couldn’t save that change. Check your connection.'), null, true);
+      return false;
     });
     this.chains[path] = next; return next;
   },
@@ -201,14 +203,14 @@ function docSet(col, data){
   const arr = S[col]; const i = arr.findIndex(x=>x.id===data.id); const prev = i>-1 ? clone(arr[i]) : null;
   if(i>-1) arr[i]=data; else arr.push(data);
   const {id, ...body} = data;
-  Store.run(col+'/'+id, r=>r.set(body), () => { const j=S[col].findIndex(x=>x.id===id); if(prev){ if(j>-1) S[col][j]=prev; } else if(j>-1) S[col].splice(j,1); });
+  return Store.run(col+'/'+id, r=>r.set(body), () => { const j=S[col].findIndex(x=>x.id===id); if(prev){ if(j>-1) S[col][j]=prev; } else if(j>-1) S[col].splice(j,1); });
 }
 function docPatch(col, id, patch){
-  const x = S[col].find(y=>y.id===id); if(!x) return;
+  const x = S[col].find(y=>y.id===id); if(!x) return Promise.resolve(false);
   if(STAMPED.has(col) && !('updated' in patch)) patch.updated = nowIso();
   const before = {}; Object.keys(patch).forEach(k=>before[k] = x[k]===undefined ? '' : clone(x[k]));
   Object.assign(x, patch);
-  Store.run(col+'/'+id, r=>r.update(patch), () => { const y=S[col].find(z=>z.id===id); if(y) Object.assign(y, before); });
+  return Store.run(col+'/'+id, r=>r.update(patch), () => { const y=S[col].find(z=>z.id===id); if(y) Object.assign(y, before); });
 }
 function docDel(col, id){
   const i = S[col].findIndex(x=>x.id===id); if(i<0) return; const snap = S[col][i]; S[col].splice(i,1);
@@ -1107,10 +1109,17 @@ async function deleteItem(it, opener){
   const ok = await confirmModal({title:`Delete “${it.name}”?`, body:`This deletes the ${TYPES[it.type].label.toLowerCase()}${what?' and its '+what:''}.${detach.length?` ${plural(detach.length,'trip')} use${detach.length===1?'s':''} this list (${esc(detach.map(d=>d.name||'Untitled').join(', '))}); each keeps its own copy of the restaurants and its meal plan.`:''} You can undo for a few seconds.`, action:'Delete', opener});
   if(!ok) return;
   const snap = clone(it), ps = clone(parts), ts = clone(tasks), rs = clone(rows);
-  detach.forEach(d=>docPatch('items', d.id, d.patch));
+  /* Firebase writes are one encrypted doc each, so order them: the trips keep their own copies first, and the master is only deleted once those writes succeeded */
+  if(detach.length){
+    const res = await Promise.all(detach.map(d=>docPatch('items', d.id, d.patch)));
+    if(res.some(r=>r!==true)){
+      detach.forEach((d,i)=>{ if(res[i]===true) docPatch('items', d.id, d.before); });
+      render(true); toast('Couldn’t update the trips that use “'+it.name+'”, so nothing was deleted.', null, true); return;
+    }
+  }
   ts.forEach(t=>docDel('tasks', t.id)); rs.forEach(r=>docDel('rows', r.id)); ps.forEach(p=>docDel('items', p.id)); docDel('items', it.id);
   if(S.route.id===it.id) go('home'); else render(true);
-  toast('Deleted “'+it.name+'”', () => { docSet('items', snap); ps.forEach(p=>docSet('items', p)); ts.forEach(t=>docSet('tasks', t)); rs.forEach(r=>docSet('rows', r)); detach.forEach(d=>docPatch('items', d.id, d.before)); });
+  toast('Deleted “'+it.name+'”', () => { docSet('items', snap).then(ok => { if(ok!==false) detach.forEach(d=>docPatch('items', d.id, d.before)); render(true); }); ps.forEach(p=>docSet('items', p)); ts.forEach(t=>docSet('tasks', t)); rs.forEach(r=>docSet('rows', r)); });
 }
 
 /* 1.0.0-beta.19, once: old Kanban boards become stacks inside one "Kanban"; every old note, checklist and table
