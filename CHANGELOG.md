@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Everything before 1.0.0 is a beta of the first version.
 
+## [1.0.1-beta.23] - 2026-12-13
+### Added
+- Import: Paste text… lets you paste an export's text instead of choosing a file. It's checked as you paste, and tells you if the text is cut off.
+### Changed
+- Menu: Import comes before Export.
+
 ## [1.0.1-beta.22] - 2026-11-29
 ### Added
 - Meal planner: one planner holds all your trips. A dropdown at the top switches trip (e.g. Japan 2027); "New trip…" adds one.

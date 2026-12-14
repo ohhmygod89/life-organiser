@@ -94,15 +94,16 @@ function openExport(opener){
 function openImport(opener){
   let parsed = null, data = null, mode = 'merge';
   const m = openModal(`<h2 id="mTitle">Import</h2>
-    <p class="note">Choose a Life Organiser export file. You’ll see what’s in it before anything changes.</p>
-    <div class="im-drop" id="imDrop"><label class="btn" style="cursor:pointer">Choose file…<input type="file" id="imFile" class="sr-only" accept=".json,application/json"></label><p class="note im-or">or drop the file here</p></div>
+    <p class="note">Choose a Life Organiser export file, or paste its text. You’ll see what’s in it before anything changes.</p>
+    <div class="im-drop" id="imDrop"><label class="btn" style="cursor:pointer">Choose file…<input type="file" id="imFile" class="sr-only" accept=".json,application/json"></label><p class="note im-or">or drop the file here</p><button class="btn" type="button" data-x="paste" aria-expanded="false">Paste text…</button></div>
+    <label class="field" id="imPasteBox" hidden><span class="lbl">Export text (JSON)</span><textarea class="txt-in im-text" id="imText" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder='{"app":"life-organiser", …}'></textarea></label>
     <div id="imStep"></div>
     <p class="notice" id="imErr" hidden></p>
     <div class="row-end"><button class="btn" data-x="no">Cancel</button><button class="pill" data-x="yes" disabled>Import</button></div>`, {opener});
   const err = t => { const e=$('#imErr'); e.textContent=t; e.hidden=!t; };
   const btn = () => m.querySelector('[data-x="yes"]');
   const showPreview = () => {
-    $('#imStep').innerHTML = `<div class="field"><span class="lbl">In this file</span><p style="margin:0">${esc(bkCounts(data))}${parsed.exported?` · exported ${esc(stamp(parsed.exported))}`:''}${parsed.version?` · version ${esc(parsed.version)}`:''}</p></div>
+    $('#imStep').innerHTML = `<div class="field"><span class="lbl">In this export</span><p style="margin:0">${esc(bkCounts(data))}${parsed.exported?` · exported ${esc(stamp(parsed.exported))}`:''}${parsed.version?` · version ${esc(parsed.version)}`:''}</p></div>
       <div class="field"><span class="lbl" id="imL">How to import</span><div class="seg" role="group" aria-labelledby="imL"><button data-mode="merge" aria-pressed="${mode==='merge'}">Merge</button><button data-mode="replace" aria-pressed="${mode==='replace'}">Replace everything</button></div>
       <p class="note" id="imHelp">${mode==='merge'?'Adds what’s new and keeps the newer version of anything edited in both places. Nothing is deleted.':'Deletes everything here first, then loads the file. You can undo straight after.'}</p></div>
       <p class="note">You now have ${esc(bkCounts(S))}.</p>`;
@@ -119,6 +120,10 @@ function openImport(opener){
     catch(e){ btn().disabled = false; btn().textContent = 'Unlock'; err(e.message==='not-backup' ? 'This doesn’t look like a Life Organiser export.' : 'That passphrase didn’t work. Check it and try again.'); }
   };
   m.onchange = e => { if(e.target.id==='imFile') readFile(e.target.files?.[0]); };
+  /* pasted text: read it as it changes, the same way as a file */
+  let tm = 0;
+  m.oninput = e => { if(e.target.id!=='imText') return; clearTimeout(tm); tm = setTimeout(() => { const t = e.target.value.trim();
+    if(!t){ err(''); data=null; parsed=null; $('#imStep').innerHTML=''; btn().disabled=true; btn().textContent='Import'; btn().classList.remove('danger'); return; } readText(t); }, 250); };
   /* drag a file from the desktop onto the window */
   const drop = $('#imDrop'); let depth = 0;
   const hasFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -129,18 +134,23 @@ function openImport(opener){
     if(fs.length > 1) return err('Drop one file at a time.'); readFile(fs[0]); });
   async function readFile(f){
     if(!f) return;
+    const box = $('#imText'); if(box) box.value = '';
+    readText(await f.text());
+  }
+  function readText(text){
     err(''); data=null; $('#imStep').innerHTML=''; btn().disabled=true;
     try{
-      parsed = JSON.parse(await f.text());
+      parsed = JSON.parse(text);
       if(parsed.encrypted){ if(parsed.app!=='life-organiser' || !parsed.kdf || !parsed.cipher) throw new Error('not-backup'); if((parsed.format||1)>BK_FORMAT) throw new Error('newer'); askPass(); return; }
       if((parsed.format||1)>BK_FORMAT) throw new Error('newer');
       data = bkNormalise(parsed); showPreview();
-    }catch(x){ err(x.message==='newer' ? 'This file comes from a newer version of Life Organiser. Update this copy first.' : 'This doesn’t look like a Life Organiser export.'); }
-  };
+    }catch(x){ err(x.message==='newer' ? 'This file comes from a newer version of Life Organiser. Update this copy first.' : x instanceof SyntaxError ? 'That isn’t complete JSON. Check you copied all of it, from the first { to the last }.' : 'This doesn’t look like a Life Organiser export.'); }
+  }
   m.onclick = e => {
     const md = e.target.closest('[data-mode]'); if(md){ mode = md.dataset.mode; showPreview(); return; }
     const b = e.target.closest('[data-x]'); if(!b) return;
     if(b.dataset.x==='no') return closeModal();
+    if(b.dataset.x==='paste'){ const box = $('#imPasteBox'), open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', String(open)); if(open) $('#imText').focus(); return; }
     if(!data){ if(parsed?.encrypted) unlock(); return; }
     const res = bkApply(data, mode); closeModal();
     toast(`${mode==='replace'?'Replaced with':'Merged'} ${plural(res.changed,'change')} from the file`, () => bkRestore(res.before));

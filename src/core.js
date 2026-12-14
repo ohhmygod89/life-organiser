@@ -1023,7 +1023,7 @@ function appMenu(anchor){
     {label:'New item…', value:'new', ...(TOUCH?{}:{kbd:'N'})},
     {sep:true}, {head:'Appearance'},
     {label:'Match system', value:'t-system', checked:theme==='system'}, {label:'Light', value:'t-light', checked:theme==='light'}, {label:'Dark', value:'t-dark', checked:theme==='dark'},
-    {sep:true}, {label:'Status flags…', value:'flags'}, {label:'Export…', value:'export'}, {label:'Import…', value:'import'}, ...(ls.get('lo.preImport','')?[{label:'Undo last import…', value:'undoimport'}]:[]), ...(Store.demo?[{label:'Reset demo data', value:'reset'}]:[]), ...(TOUCH?[]:[{label:'Keyboard shortcuts', value:'keys', kbd:'?'}]),
+    {sep:true}, {label:'Status flags…', value:'flags'}, {label:'Import…', value:'import'}, {label:'Export…', value:'export'}, ...(ls.get('lo.preImport','')?[{label:'Undo last import…', value:'undoimport'}]:[]), ...(Store.demo?[{label:'Reset demo data', value:'reset'}]:[]), ...(TOUCH?[]:[{label:'Keyboard shortcuts', value:'keys', kbd:'?'}]),
     ...(Store.fire ? [{sep:true}, {label:(Store.db.user?.email||'Signed in'), value:'acct'}, {label:'Lock', value:'lock'}, {label:'Sign out', value:'signout'}, ...(Store.db.unreadable()?[{label:`Remove ${plural(Store.db.unreadable(),'unreadable record')}…`, value:'purge', danger:true}]:[])] : []),
     {sep:true}, {head:bkLastLabel()}, {head:'Version '+APP_VERSION},
   ], v => {

@@ -3230,3 +3230,6 @@ button.mp-trip:hover .mp-ed{opacity:1}
 .mp-mrow .mp-st{flex:1}
 .mp-mrow .mp-used,.mp-mrow .mp-rule{max-width:45%}
 .mp-mtools .mp-q{background:var(--panel);box-shadow:var(--shadow)}
+/* 1.0.1-beta.23: Import can read pasted text */
+.im-text{font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:var(--fs-xs);min-height:120px;resize:vertical;word-break:break-all}
+@media (pointer:coarse){.im-text{font-size:16px}}
