@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Everything before 1.0.0 is a beta of the first version.
 
+## [1.0.1-beta.25] - 2026-12-14
+### Changed
+- Meal planner: bookings that open more than a week away are blue, so each reservation state has its own colour: red = book now, orange = opens this week, blue = opens later, green = booked.
+- Meal planner: meals show how long until booking opens, first ("Opens in 26 days · Sat 9 Jan 09:00"), so it isn't cut off on iPhone.
+
 ## [1.0.1-beta.24] - 2026-12-14
 ### Changed
 - Meal planner: a reservation that isn't booked and has no known release date shows "Not booked" in red, and counts towards "to book now".
