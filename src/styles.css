@@ -3233,3 +3233,9 @@ button.mp-trip:hover .mp-ed{opacity:1}
 /* 1.0.1-beta.23: Import can read pasted text */
 .im-text{font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:var(--fs-xs);min-height:120px;resize:vertical;word-break:break-all}
 @media (pointer:coarse){.im-text{font-size:16px}}
+/* 1.0.1-beta.24: a reservation that isn't booked and has no known release is something to do now, so it reads like "Book now" */
+.mp-chip.ms-none{border-left-color:var(--down)}.mp-chip.ms-none .mp-cs{color:var(--down);font-weight:600}
+.mp-open.ms-none b{color:var(--down)}
+/* date and time fields match the height of the text fields beside them (iPhone draws its own taller control otherwise) */
+input.txt-in[type=date],input.txt-in[type=time],input.txt-in[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;height:44px;min-height:44px;line-height:1.3}
+input.txt-in::-webkit-date-and-time-value{text-align:left;min-height:1.3em}

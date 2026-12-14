@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Everything before 1.0.0 is a beta of the first version.
 
+## [1.0.1-beta.24] - 2026-12-14
+### Changed
+- Meal planner: a reservation that isn't booked and has no known release date shows "Not booked" in red, and counts towards "to book now".
+- Date and time fields are the same height as the text fields beside them on iPhone, with the time left-aligned.
+
 ## [1.0.1-beta.23] - 2026-12-13
 ### Added
 - Import: Paste text… lets you paste an export's text instead of choosing a file. It's checked as you paste, and tells you if the text is cut off.

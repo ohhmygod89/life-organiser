@@ -244,7 +244,7 @@ TYPE_VIEWS.meal = (() => {
     const days = tripDays(t), P = plan(t), all = slotsOf(t), tz = tzOf(t), ms = shown(t), mk = ms.map(x => x[0]);
     const res = all.map(x => ({...x, s:shopOf(it, x.sl.sid)})).filter(x => x.s?.kind==='reserve');
     const st = res.map(x => state(t, x.s, x.sl, x.date));
-    const booked = st.filter(x => x.k==='booked').length, open = st.filter(x => x.k==='open').length, soon = st.filter(x => x.k==='soon').length;
+    const booked = st.filter(x => x.k==='booked').length, open = st.filter(x => x.k==='open' || x.k==='none').length, soon = st.filter(x => x.k==='soon').length;
     const td = tripToday(t), n = days.length, lost = missingCount(it, t), here = tripShops(it, t);
     const hid = Object.fromEntries(MEALS.map(([k]) => [k, all.filter(x => x.meal===k).length]));
     const chips = (date, meal) => (P[date]?.[meal] || []).map(sl => { const s = shopOf(it, sl.sid);
